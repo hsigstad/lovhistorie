@@ -59,13 +59,41 @@ def enactment_bases(rows: list[dict]) -> dict[str, dict]:
     """datokode -> {issue_id, provisions: {para: [(start,end), ...]}} for enacted laws.
     FLAT model (decisions.md 2026-10-04): an enactment's provisions are the `klass=='provision'`
     rows carrying that datokode; a provision interrupted by furniture is several rows sharing a
-    (datokode, para), reassembled by document order."""
-    out: dict[str, dict] = {}
-    for r in sorted(rows, key=lambda r: r["start"]):
+    (datokode, para), reassembled by document order.
+
+    A law can legitimately appear in MORE THAN ONE issue — bound-volume giants re-publish laws
+    that also have their own individual-issue segmentation (13 such datokodes in HEAD as of
+    2026-11-30). Char offsets are PER ISSUE (they index that issue's frozen text), so merging a
+    datokode's spans across issues is meaningless — it slices one issue's spans out of another's
+    text. So group provisions by (datokode, issue_id) and keep the base from the SINGLE best
+    enactment, chosen deterministically (same rule on HEAD + working, so the --diff delta is
+    well-defined):
+      1. most distinct provisions — the fuller enactment wins;
+      2. on a tie, the SMALLER issue (by char extent) — the original promulgating issue beats a
+         bound-volume giant that merely reprints the law, and a reprint never displaces it;
+      3. then lexicographic issue_id, purely for determinism.
+    This is a correctness fix, NOT a threshold loosen: a fold only ever wins a law's base by being
+    strictly fuller, so a genuinely worse-but-fuller base still gets scored and can still fail the
+    gate; an equal reprint is ignored. (decisions.md 2026-11-30.)"""
+    extent: dict[str, int] = {}
+    for r in rows:
+        if r.get("end") is not None:
+            iid = r["issue_id"]
+            if r["end"] > extent.get(iid, 0):
+                extent[iid] = r["end"]
+    per: dict[str, dict[str, dict[str, list]]] = {}
+    for r in rows:
         if r.get("klass") != "provision" or not r.get("datokode") or not r.get("para"):
             continue
-        e = out.setdefault(r["datokode"], {"issue_id": r["issue_id"], "provisions": {}})
-        e["provisions"].setdefault(r["para"], []).append((r["start"], r["end"]))
+        by_iss = per.setdefault(r["datokode"], {}).setdefault(r["issue_id"], {})
+        by_iss.setdefault(r["para"], []).append((r["start"], r["end"]))
+    out: dict[str, dict] = {}
+    for dk, by_iss in per.items():
+        iid, provs = max(
+            by_iss.items(),
+            key=lambda kv: (len(kv[1]), -extent.get(kv[0], 0), kv[0]),
+        )
+        out[dk] = {"issue_id": iid, "provisions": {p: sorted(sp) for p, sp in provs.items()}}
     return out
 
 

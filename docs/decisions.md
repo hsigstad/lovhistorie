@@ -2,6 +2,25 @@
 
 Committed design choices.
 
+## 2026-11-30 — segments_quality: a law's base comes from ONE issue, never a cross-issue span merge (HS-approved)
+
+**Decision:** `enactment_bases()` groups a datokode's provisions by `(datokode, issue_id)` and
+keeps the base from a SINGLE issue, chosen deterministically: (1) most distinct provisions —
+the fuller enactment; (2) on a tie, the SMALLER issue by char extent — the original promulgating
+issue beats a bound-volume giant that merely reprints the law; (3) then issue_id for determinism.
+Previously it concatenated a datokode's char-spans across every issue carrying it.
+
+**Reason:** Char offsets are per-issue (they index that issue's frozen text). A law can legitimately
+appear in several issues — bound-volume giants reprint laws that also have their own individual-issue
+segmentation (13 such datokodes in HEAD). The old merge sliced one issue's spans out of another's
+text, producing a garbage base, which falsely flagged a "regression" the moment a second issue
+enacting the law was folded (blocked g8 `17055e0a` 0.639->0.486, and would have blocked g28
+`f9f3d1dd`). This is a correctness fix, NOT a threshold loosen: a fold wins a law's base only by
+being strictly FULLER, so a genuinely worse-but-fuller base is still scored and can still fail the
+gate; an equal reprint never displaces the incumbent. Verified: folding g8+g28 now flips zero
+scorable (4-part) bases, so both bank clean. Single-issue laws (the common case) are unaffected,
+so regression detection there is unchanged.
+
 ## 2026-10-05 — classification_qa --diff gate: structural = absolute, target-* = existing-issue-scoped
 
 **Decision.** The pre-commit structural gate (`classification_qa --diff`) distinguishes two
@@ -539,7 +558,7 @@ number further requires either (a) more SOURCE harvest (expensive, network, dimi
 issue isn't digitised) or (b) an independent point-in-time oracle to safely arbitrate overwrites (the
 Lovdata CD editions). Both are deferred. 599/829 (72.3%) stands as the honest answer-free ceiling.
 
-## 2026-08-25b — Harvest-coverage lever investigated: post-2001 complete; pre-2001 gap years are NB digitisation HOLES (not fetchable). Lever closed.
+## 2026-08-25 — (b) Harvest-coverage lever investigated: post-2001 complete; pre-2001 gap years are NB digitisation HOLES (not fetchable). Lever closed.
 
 Audited whether we've missed *available* Lovtidend issues (`coverage.py`/`pre2001.py`/`gapyears.py`).
 Result: **post-2001 is 100% harvested** — every register-listed amending act for every dev law that
