@@ -153,6 +153,19 @@ def _resolve_lfs(content: str) -> str:
     return content
 
 
+def _head_tmpdir():
+    """Where to materialize HEAD baselines. Deliberately NOT /tmp: segments.jsonl is
+    GB-scale once its LFS pointer is resolved, and /tmp here is a small node-local
+    disk. build/ is gitignored and lives on the roomy project filesystem. Falls back
+    to the system default if build/ isn't writable."""
+    d = _REPO / "build" / "tmp"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        return str(d)
+    except OSError:
+        return None
+
+
 def _git_head_version(repo_path: str):
     """Write HEAD:<repo_path> to a temp file; None if the path isn't in HEAD yet.
     Transparently resolves a git-LFS pointer to its real content."""
@@ -162,15 +175,27 @@ def _git_head_version(repo_path: str):
                        capture_output=True, text=True)
     if r.returncode != 0:
         return None
-    tf = tempfile.NamedTemporaryFile("w", suffix=Path(repo_path).suffix, delete=False, encoding="utf-8")
+    tf = tempfile.NamedTemporaryFile("w", suffix=Path(repo_path).suffix, delete=False,
+                                     encoding="utf-8", dir=_head_tmpdir())
     tf.write(_resolve_lfs(r.stdout)); tf.close()
     return tf.name
 
 
 def diff():
-    """Pre-commit gate: FAIL (exit 1) if any violation category grew vs HEAD."""
+    """Pre-commit gate: FAIL (exit 1) if any violation category grew vs HEAD.
+    Removes the HEAD temp files on every exit path; segments.jsonl is ~GB-scale
+    once the LFS pointer is resolved, so leaking them fills /tmp."""
     head_seg = _git_head_version("data/segments.jsonl")
     head_meta = _git_head_version("data/segments_meta.json")
+    try:
+        return _diff_gate(head_seg, head_meta)
+    finally:
+        for p in (head_seg, head_meta):
+            if p:
+                Path(p).unlink(missing_ok=True)
+
+
+def _diff_gate(head_seg, head_meta):
     if not head_seg or not head_meta:
         print("classification_qa --diff: no HEAD baseline; skipping gate (first commit).")
         return 0
