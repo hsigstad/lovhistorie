@@ -1,4 +1,8 @@
 build/
+# Local scratch: throwaway probe scripts, shard specs, screenshots, pickles.
+# 342M and ~130 files as of 2026-12-03; repo may go public, so never commit it.
+# (A few scratchpad/*.py validators were tracked before this rule and stay tracked.)
+scratchpad/
 __pycache__/
 *.pyc
 *~
