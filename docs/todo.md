@@ -1,10 +1,17 @@
 # Todo
 
-- **FRIDAY SEGMENTATION — 2026-12-04 session (IN PROGRESS):** Henrik reassigned **Eivind's seg_g30–g59 range**
-  to himself (Eivind idle since 2026-11-09; Henrik to inform him). Tier-3 regular tail (skal_lyde 4..1, 154 issues) done in
-  4 batches; g31+g32 folded -> 746 issues; g33–g59 (27 giants, ~900 chunks) launched in 6 burn shards (`burn_shard_n.js`
-  accepts `{dir,iid,n}`). Calibration: ~98k tokens/giant chunk; ~3.3M tokens per 1% of weekly quota.
-  Skipped by design: 152 regular issues with 0 `skal lyde`.
+- **FRIDAY SEGMENTATION — 2026-12-04 session (DONE — ALL GIANTS FOLDED):** corpus **668 -> 881 issues**. Henrik
+  reassigned **Eivind's seg_g30–g59 range** to himself (Eivind idle since 2026-11-09; Henrik to inform him), then
+  burned the whole giant tail g60–g89 too (prepped this session). ~1,560 giant chunks + 173 regular-issue units, 0 agent
+  errors, every giant folded as its own gated commit (all gates passed). Tier-3 regular tail (skal_lyde 4..1, 154 issues)
+  done in 4 batches. Calibration: ~98k tokens/giant chunk; ~3.1–3.3M tokens per 1% of weekly quota.
+  - **REMAINING (only):** 152 regular issues with **0 `skal lyde`** (forskrift/notice issues; ~110 chunks, ~3.5% quota).
+    Low coverage value; `python scratchpad/prep_batch.py 152 --tier1min 0` + `segment_workflow_sbk.js`.
+  - Tooling: `scratchpad/fold_each.sh <seg_gN...>` folds one giant per gated commit under a flock
+    (`scratchpad/.fold.lock`) — never wait on `pgrep -f fold_each` (waiters match each other's cmdline → deadlock,
+    hit this session). `burn_shard_n.js` accepts `{dir,iid,n}`. Pass FULL 32-char iids (truncated ones = wrong paths).
+  - On a keyed host (data/current set) re-run `segments_quality report` — offsets moved for many new laws but the
+    --diff gate reported "none scorable (answer key absent?)" in this sandbox.
 
 - **FRIDAY SEGMENTATION — 2026-11-27 session (DONE — Henrik's range EXHAUSTED):** Recomputed missing from
   disk (`scratchpad/recompute_missing.py` — authoritative, validity-checked), then burned the whole
