@@ -1,5 +1,11 @@
 # Todo
 
+- **FRIDAY SEGMENTATION — 2026-12-04 session (IN PROGRESS):** Henrik reassigned **Eivind's seg_g30–g59 range**
+  to himself (Eivind idle since 2026-11-09; Henrik to inform him). Tier-3 regular tail (skal_lyde 4..1, 154 issues) done in
+  4 batches; g31+g32 folded -> 746 issues; g33–g59 (27 giants, ~900 chunks) launched in 6 burn shards (`burn_shard_n.js`
+  accepts `{dir,iid,n}`). Calibration: ~98k tokens/giant chunk; ~3.3M tokens per 1% of weekly quota.
+  Skipped by design: 152 regular issues with 0 `skal lyde`.
+
 - **FRIDAY SEGMENTATION — 2026-11-27 session (DONE — Henrik's range EXHAUSTED):** Recomputed missing from
   disk (`scratchpad/recompute_missing.py` — authoritative, validity-checked), then burned the whole
   remaining seg_g0–g29 tail across **7 calibrated workflows** (each sized to complete, not get cut mid-run):
