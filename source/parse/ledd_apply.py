@@ -73,9 +73,50 @@ def _anchor_span(text: str, anchor: str, start: int = 0):
     return (m.start(), m.end()) if m else None
 
 
+# Source-only plausibility guards on a splice (applicator A/B 2026-12-06: unguarded rows deleted 1,445 sentences
+# still in force across 607 provisions). A sub-provision op replaces ONE ledd/punktum/nr, so a splice that removes
+# most of a provision, empties it, or more than doubles it is a mis-location; a payload that itself contains a
+# further amendment instruction is an over-captured block from the amending act. Rejected -> None -> flagged.
+_PAYLOAD_INSTR = re.compile(
+    r"\b(?:skal\s+lyde|skal\s+nytt?\s+[^.]{0,40}lyde|oppheves|Overskriften\s+skal|Ny(?:tt)?\s+(?:§|ledd|kapittel|del)\b"
+    r"|gjøres\s+følgende\s+endring|I\s+lov\s+(?:av\s+)?\d{1,2}\.)", re.I)
+_MAX_REMOVED_SHARE = 0.6     # of a provision longer than _GUARD_MIN_LEN chars
+_GUARD_MIN_LEN = 200
+_MAX_SPAN_RATIO = 3.0        # replaced span <= 3 x payload + slack
+_SPAN_SLACK = 80
+
+
+def _plausible(provision: str, new_text: str | None, out: str, op_kind: str) -> bool:
+    if new_text and _PAYLOAD_INSTR.search(new_text[15:]):
+        return False
+    n = len(provision)
+    if op_kind in ("replace", "delete") and n > _GUARD_MIN_LEN:
+        removed = n - len(out) + (len(new_text or "") if op_kind == "replace" else 0)
+        if removed > _MAX_REMOVED_SHARE * n:
+            return False
+        if op_kind == "replace" and not (new_text or "").strip():
+            return False
+    # a replace swaps one sub-unit for its new wording, so the replaced span should be of the payload's order;
+    # a span many times the payload is over-wide anchors (e.g. 'nr. 4 skal lyde: porteføljeforvaltning,'
+    # replacing nr. 3-6 of verdipapirhandelloven §2-1, 2026-12-06)
+    if op_kind == "replace" and new_text:
+        span = n - len(out) + len(new_text)
+        if span > _MAX_SPAN_RATIO * len(new_text) + _SPAN_SLACK:
+            return False
+    return len(out) <= 2 * n + 400
+
+
 def splice(provision: str, new_text: str, row: dict) -> str | None:
     """Apply one pointer row to the current provision. Re-resolves anchors (so a changed base
-    fails safely) and returns the spliced text, or None (-> replay flags -> last-known text)."""
+    fails safely) and returns the spliced text, or None (-> replay flags -> last-known text).
+    Implausible splices (see _plausible) are refused the same way."""
+    out = _splice(provision, new_text, row)
+    if out is None or not _plausible(provision, new_text, out, row.get("op_kind")):
+        return None
+    return out
+
+
+def _splice(provision: str, new_text: str, row: dict) -> str | None:
     ok = row.get("op_kind")
     s = _anchor_span(provision, row.get("span_start_anchor"))
     if not s:

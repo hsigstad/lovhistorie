@@ -1,5 +1,25 @@
 # Done
 
+## 2026-12-06 — Applicator audit: coin-flip unguarded -> guarded net-positive on the corpus
+
+- **A/B (per provision, 151 laws with rows, `scratchpad/applicator_ab.py`):** unguarded, vs TODAY 1,691 provisions change —
+  959 better / 732 worse, mean +0.14pp, net +23 over τ; vs the 2005-CD gold ~neutral (227/197, net +2).
+- **What the edits do (`scratchpad/applicator_edits.py`, sentence-level vs today):** in-place modifications are mostly right
+  (651 closer / 144 further), but splices DELETED 1,445 sentences still in force across 607 provisions. Mechanisms:
+  over-wide anchors wiping most of a § (558->0, 1266->65), payloads over-captured into the next instruction (527->4000
+  chars, 'Etter § 93 skal ny del V lyde'), MIS-FILED ops ('§lO-9 …' filed under aksjeloven §2-19; '§ 5-7 a' under
+  §5-7), and a 22-char 'nr. 4' payload replacing nr. 3-6 of verdipapirhandelloven §2-1 (anchors spanning 4 items).
+  Refuted: double application (payload already present) explains 1 of 13 dev losses.
+- **Fixes (source-only, runtime):** `replay.misfiled()` — an op whose instruction names a different § (OCR-digit
+  normalised; 'i' treated as the preposition) never reaches the applications fallback. `ledd_apply._plausible()` —
+  refuse a splice that removes >60% of a >200-char §, empties it, more than doubles it, replaces a span >3x the
+  payload+80, or whose payload contains a further amendment instruction. loss_breakdown now uses `replay.misfiled`.
+- **Result:** corpus vs today +0.59pp, better 835 / worse 476, net **+62** over τ (was +23); 2005 gold unchanged (net +2).
+  applications_qa fired 4,557 -> 3,302 (the refused splices now flag), orphans 0. Corpus convergence mean 0.810->0.811,
+  median 0.873->0.876; loss_breakdown --corpus 11,874/19,243 (applied-wrong 1,393->1,174). Dev gate unchanged 577 (dev
+  laws carry no rows); WITH the dev rows it is 573 (was 570) — still below 577, so dev stays excluded. Two of the
+  remaining dev losses are 2026-02-06 acts not yet in force in the 2026-08 dump (pipeline dating gap -> todo).
+
 ## 2026-12-06 — Dev-law cutover: legacy streams retired, gate re-baselined 602 -> 577
 
 - HS chose "cut over at 577" (decisions.md 2026-12-06). Measured first: dropping the 5 dev-only streams -> 577;

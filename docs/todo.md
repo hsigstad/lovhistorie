@@ -51,10 +51,14 @@ tail is genuinely the largest lever (provisions may still mix it with spelling d
   into the preceding op of the same scope (extend the `unit_key` reassembly to the op case). Would clean
   the ~83 garbage amend_op rows counted in the original 259 issues (count not re-measured on the 1033-issue corpus) at load time without re-segmenting. Small
   merge-wrong risk; prototype against the gate.
-- [ ] **Is the ledd applicator net-positive at all?** On the dev set it LOWERS the gate (577 -> 570 after the
-  2026-12-06 cutover; 602 -> 599 in Oct), and corpus current-text quality stayed flat in Oct (0.705 -> 0.706).
-  The 4,899 rows on 151 non-dev laws are unadjudicated. Before growing it: A/B corpus convergence with vs
-  without `data/applications.jsonl`, and look at the dev regressions (oreigningslova 18->14) for a mislocation class.
+- [~] **Is the ledd applicator net-positive?** Investigated 2026-12-06 (done.md): unguarded it was a near coin-flip
+  (959 better / 732 worse; deleted 1,445 sentences still in force). Now guarded (mis-filed ops + span/payload
+  plausibility in `ledd_apply`/`replay`): corpus +0.59pp, net +62 provisions over τ, worse 476. Still net-negative on
+  the DEV set (573 vs 577 with dev rows) so dev stays applicator-free. Remaining loss classes: (1) ops dated by the
+  amending act's ENACTMENT date, not its in-force date — 2026-02-06 acts not yet in force in the 2026-08 dump get
+  applied "today" (pipeline dating gap, `_amend_ops_from_segments` "delt-ikraftsetting refinement is future work");
+  (2) garbled 2004/05 terminology-reform payloads (oreigningslova §11/§16/§26); (3) residual mis-locations inside the
+  guard limits. Fix (1) first — it is a pipeline-wide correctness bug, not an applicator one.
 - Point-in-time ground truth (HS future snapshots): needed to CREDIT pre-2001 amendment reconstruction,
   which current-text convergence (the only metric today) structurally cannot see.
 

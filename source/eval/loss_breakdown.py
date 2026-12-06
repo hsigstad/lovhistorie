@@ -68,19 +68,13 @@ def _renumberish(instr: str | None) -> bool:
 _SUBPROV = re.compile(r"\b(ledd|punktum|bokstav|nr\.)", re.I)
 
 
-_PARA_IN_INSTR = re.compile(r"§\s*(\d+(?:\s*-\s*\d+)?)\s*([a-zA-Z])?(?![a-zA-ZæøåÆØÅ])")
-
-
 def _names_other_para(instruction: str | None, para: str) -> bool:
     """True when the op's instruction names a DIFFERENT § than the one it is filed under — e.g.
     '§ 38 b første ledd skal lyde:' filed as §38. Such ops are mis-associated: a flag from them says
     nothing about why `para` misses, so they must not pull it into an engine-gap bucket (the 2026-08-16
     over-attribution: avtaleloven §38 = OCR-era spelling + uncaptured reform, blamed on §38b's ledd ops)."""
-    m = _PARA_IN_INSTR.search(instruction or "")
-    if not m:
-        return False                      # no § named ('Første ledd skal lyde') -> trust the filing
-    named = "§" + re.sub(r"\s+", "", m.group(1)) + (m.group(2) or "").lower()
-    return named.lower() != (para or "").replace(" ", "").lower()
+    from source.parse.replay import misfiled           # the runtime's own check (OCR-digit aware)
+    return misfiled(instruction, para)
 
 
 def _runtime_ops(law: str) -> list[dict]:

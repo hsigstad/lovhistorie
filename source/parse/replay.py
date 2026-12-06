@@ -19,6 +19,29 @@ import re
 
 from source.parse import ledd
 
+# The § an op's INSTRUCTION names, OCR-digit-normalised ('§lO-9' -> §10-9). Used to keep a MIS-FILED op
+# (instruction names § 10-9 but the op is filed under §2-19; '§ 38 b …' filed under §38) away from the
+# applications fallback: a pre-located splice of another provision's amendment corrupts the one it is
+# filed under (dev-set A/B 2026-12-06). Pure function of the public instruction text (G1-safe).
+_INSTR_PARA = re.compile(r"§\s*([0-9lIOoSsB]{1,4}(?:\s*[-—–]\s*[0-9lIOoSsB]{1,4})?)\s*([a-zA-Z])?(?![a-zA-ZæøåÆØÅ])")
+_OCR_DIGITS = str.maketrans({"l": "1", "I": "1", "O": "0", "o": "0", "S": "5", "s": "5", "B": "8"})
+
+
+def misfiled(instruction: str | None, para: str | None) -> bool:
+    """True when the instruction names a DIFFERENT § than `para`. No § named -> False (trust the filing)."""
+    m = _INSTR_PARA.search(instruction or "")
+    if not m or not para:
+        return False
+    num = re.sub(r"[\s—–]+", lambda x: "-" if x.group(0).strip() else "", m.group(1)).translate(_OCR_DIGITS)
+    num = num.replace("--", "-")
+    if not re.fullmatch(r"\d+(?:-\d+)?", num):
+        return False                       # an unparseable token is not evidence of mis-filing
+    letter = (m.group(2) or "").lower()
+    if letter == "i":
+        letter = ""                        # '§ 12 i loven …' — the preposition, not a §12i suffix
+    named = "§" + num + letter
+    return named.lower() != para.replace(" ", "").lower()
+
 # Leading provision heading '§ N. …' so the stored body excludes the heading, matching the
 # gate's heading-free provision bodies. A spaced suffix letter ('§ 5-8 a.') is stripped ONLY
 # when a period follows it (first alternative) — otherwise '§ 27 første' would lose the 'f'
@@ -86,7 +109,7 @@ def _apply_change_type(doc, op, flags, ledd_fallback=None):
             # sub-unit repeal — flag-don't-fabricate, and keeping it is far closer to current
             # than an empty provision).
             result = ledd.apply(doc.get(para, ""), instr, new)
-            if result is None and ledd_fallback:         # applications-layer fallback (ledd_apply)
+            if result is None and ledd_fallback and not misfiled(instr, para):   # applications-layer fallback
                 result = ledd_fallback(doc.get(para, ""), instr, new, "repeal")
             if result is not None:
                 doc[para] = result
@@ -122,7 +145,7 @@ def _apply_change_type(doc, op, flags, ledd_fallback=None):
         if "overskrift" in instr:          # heading-only change: provision body unchanged
             return
         result = ledd.apply(doc.get(para, ""), instr, new)   # sub-provision -> ledd engine
-        if result is None and ledd_fallback and _SUBUNIT.search(instr):  # offline LLM applicator
+        if result is None and ledd_fallback and _SUBUNIT.search(instr) and not misfiled(instr, para):
             result = ledd_fallback(doc.get(para, ""), instr, new, ct)
         if result is not None:
             doc[para] = result
