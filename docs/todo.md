@@ -60,14 +60,11 @@ OCR-era spelling drift / blanket reforms near flagged ledd ops.
 The long-term track. Harvest coverage WAS the binding constraint (register covered 10% of in-force laws,
 2026-10-02); the full harvest is now segmented (2026-12-06), so the register just needs rebuilding. Build the backbone, make the segmentation a curated dataset, then hand off to Eivind.
 
-- [ ] **Complete the HISTORICAL register (repealed laws) — the real lever is FULL-HARVEST SEGMENTATION,
-  not a download.** **Segmentation half DONE 2026-12-06 (all 1877–2000 issues in `segments.jsonl`); remaining
-  = rebuild the register from it (top NEXT item 1).** No free top-down source lists repealed Norwegian laws (Lovdata excludes them;
-  norgeslover.no seeds from current text). The only authoritative public record of every law ever enacted
-  is Norsk Lovtidend itself → segment the full NB harvest (1877–2000) bottom-up; every enacted law surfaces
-  by identity. Permanent residual: pre-1877 laws (e.g. Grunnloven 1814) are outside the harvest window.
-  Two-tier target resolution: in `gjeldende` = old-but-in-force (coverage gap); in neither = repealed/
-  pre-window or garble.
+- [ ] **Historical register (repealed laws) — residual only.** Both halves done 2026-12-06: all 1877–2000 issues
+  segmented, and the law register rebuilt from `segments.jsonl` (3,498 identities; done.md 2026-12-06). Remaining:
+  name-only amendment targets (33,599 `target-missing` — "lov av 25. februar 1927 om forandringer …", no nr) need a
+  name -> datokode resolver against register titles. Permanent residual: pre-1877 laws (Grunnloven 1814) are outside
+  the harvest window.
 - [ ] **Refresh the LTI dump to 2025–2026 — CORPUS-CURRENCY, not a metric lever (re-tagged HS 2026-10-04).**
   `data/lti` dirs stop at 2024; the 77 missing in-force laws (40 in 2025, 37 in 2026) are all NEW
   enactments. They reconstruct near-trivially (base ≈ current, no history) so they move NEITHER metric
@@ -104,10 +101,6 @@ The long-term track. Harvest coverage WAS the binding constraint (register cover
   (`python -m source.scrape.build_applied`, warm cache) yields 599 — a silent −2 the current cache/code no
   longer reproduces. The "good" 601 copy lives only on disk. Either commit the artifact or find the drift
   before any clean rebuild silently drops 2 provisions.
-- [ ] **Eivind handoff (PARKED until next week, HS 2026-10-02).** Labour-market laws under-covered
-  (only folketrygdloven well-covered); don't reply today. Repo self-serves once register + segments +
-  classification_qa are in place. (Manudeep thread "Historiske lover (1990-tallet)"; HS promised info ~Fri,
-  now deferred.)
 
 ## Locator → `segments.jsonl` fold-in (PRIORITY, 2026-10-04 — see decisions.md)
 

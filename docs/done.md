@@ -20,6 +20,20 @@
   engine-gap:struct 6%. The 10-05 "~45% coverage" framing is retired — coverage (uncaptured+base-missing) is now 11.3%
   of provisions; the ledd/struct engine tail (11.7%) is the largest lever, with the known over-attribution caveat.
 
+- **Superseded todo entries moved here (2026-12-06):**
+  - [ ] **Complete the HISTORICAL register (repealed laws) — the real lever is FULL-HARVEST SEGMENTATION,
+    not a download.** **Segmentation half DONE 2026-12-06 (all 1877–2000 issues in `segments.jsonl`); remaining
+    = rebuild the register from it (top NEXT item 1).** No free top-down source lists repealed Norwegian laws (Lovdata excludes them;
+    norgeslover.no seeds from current text). The only authoritative public record of every law ever enacted
+    is Norsk Lovtidend itself → segment the full NB harvest (1877–2000) bottom-up; every enacted law surfaces
+    by identity. Permanent residual: pre-1877 laws (e.g. Grunnloven 1814) are outside the harvest window.
+    Two-tier target resolution: in `gjeldende` = old-but-in-force (coverage gap); in neither = repealed/
+    pre-window or garble.
+  - [ ] **Eivind handoff (PARKED until next week, HS 2026-10-02).** Labour-market laws under-covered
+    (only folketrygdloven well-covered); don't reply today. Repo self-serves once register + segments +
+    classification_qa are in place. (Manudeep thread "Historiske lover (1990-tallet)"; HS promised info ~Fri,
+    now deferred.)
+
 ## 2026-12-06 — Segmentation worklist EXHAUSTED: corpus 1033 issues (Friday 12-04 burn + Sun 12-06 tail)
 
 Fri 2026-12-04 → Sun 12-06: Henrik reassigned Eivind's seg_g30–g59 (Eivind idle since 11-09), then the session burned
