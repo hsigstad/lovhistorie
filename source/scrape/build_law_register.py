@@ -113,8 +113,62 @@ def collect_acts():
     return acts
 
 
+def collect_acts_from_segments():
+    """Act records from the curated flat corpus `data/segments.jsonl` (all 1033 issues, 2026-12-06),
+    in the same shape `collect_acts` yields: one `original` record per datokode that carries
+    `provision` rows (title = the start of its first `enactment_heading` in the frozen OCR), plus one
+    `amend` record per (amending act, target law) edge from `amend_scope`/`amend_op` rows whose
+    instrument is a law and whose `target` resolved. Public gazette data only — no oracle."""
+    from source.scrape import fold_segmentation as F
+    seg = _REPO / "data" / "segments.jsonl"
+    if not seg.exists():
+        return []
+    ok = re.compile(r"^\d{4}-\d{2}-\d{2}-\d+$")
+
+    def _norm(d):
+        # ~half of row datokodes are raw citation text ('11. april 1975 nr. 14'); normalise those,
+        # drop partial ones ('1. juni') that carry no full date+nr and so no law identity.
+        if not d or ok.match(d):
+            return d
+        return F.cite_to_datokode(d) or F.cite_to_datokode("lov av " + d)
+
+    has_prov, heading, edges = set(), {}, set()
+    for line in open(seg, encoding="utf-8"):
+        r = json.loads(line)
+        k, dk = r.get("klass"), _norm(r.get("datokode"))
+        if k == "provision" and dk:
+            has_prov.add(dk)
+        elif k == "enactment_heading" and dk and dk not in heading:
+            heading[dk] = (r["issue_id"], int(r["start"]), int(r["end"]))
+        elif k in ("amend_scope", "amend_op") and r.get("target") and r.get("instrument") != "forskrift":
+            # an op with no amending-act datokode still attests the TARGET's identity; dedupe it per issue
+            edges.add((dk or f"?{r['issue_id']}", r["target"]))
+    frozen_cache: dict[str, str | None] = {}
+
+    def _title(dk):
+        if dk not in heading:
+            return None
+        iid, s, e = heading[dk]
+        if iid not in frozen_cache:
+            frozen_cache[iid] = F.frozen_text(iid)
+        fz = frozen_cache[iid]
+        return re.sub(r"\s+", " ", fz[s:min(e, s + 200)]).strip() if fz else None
+
+    # An `original` needs an enactment heading AND a law-range number: provision rows alone also occur
+    # for forskrifter (whose numbers run to the thousands) and for laws whose heading fell in another
+    # chunk — conservative on purpose, since this register is validation-side (2026-12-06).
+    acts = [{"datokode": dk, "klass": "original", "title": _title(dk), "_src": "segments"}
+            for dk in sorted(has_prov) if dk in heading and int(dk.split("-")[3]) <= 200]
+    acts += [{"datokode": None if a.startswith("?") else a, "klass": "amend", "target": t,
+              "title": None, "_src": "segments"} for a, t in sorted(edges)]
+    return acts
+
+
 def build():
-    acts = collect_acts()
+    legacy = collect_acts()
+    seen = {(a.get("datokode"), a.get("target")) for a in legacy if a.get("klass") in ("amend", "repeal")}
+    acts = legacy + [a for a in collect_acts_from_segments()
+                     if a["klass"] != "amend" or (a["datokode"], a["target"]) not in seen]
     reg: dict[str, dict] = {}
 
     def ensure(dk, enact_date=None):
