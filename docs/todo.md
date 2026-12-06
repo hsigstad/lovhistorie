@@ -10,8 +10,11 @@
   - Tooling: `scratchpad/fold_each.sh <seg_gN...>` folds one giant per gated commit under a flock
     (`scratchpad/.fold.lock`) — never wait on `pgrep -f fold_each` (waiters match each other's cmdline → deadlock,
     hit this session). `burn_shard_n.js` accepts `{dir,iid,n}`. Pass FULL 32-char iids (truncated ones = wrong paths).
-  - On a keyed host (data/current set) re-run `segments_quality report` — offsets moved for many new laws but the
-    --diff gate reported "none scorable (answer key absent?)" in this sandbox.
+  - **segments_quality report (2026-12-06, run here — answer key IS present in this sandbox):** pre-Friday
+    (6b20695) 106 bases scored, median 0.894, >=0.5 79/106 → now 127 scored, median 0.891, >=0.5 91/127. All 106
+    previously-scored bases UNCHANGED (0 flips). 21 newly scorable laws: median 0.812, 12/21 >=0.5; the weak new
+    ones are 1915–1946 enactments (e.g. 1917-12-14-17 0.000, 1940-03-15-3 0.014) — base-vs-CURRENT similarity is
+    expected low for long-amended old laws, so not by itself a segmentation error; spot-check before relying on them.
 
 - **FRIDAY SEGMENTATION — 2026-11-27 session (DONE — Henrik's range EXHAUSTED):** Recomputed missing from
   disk (`scratchpad/recompute_missing.py` — authoritative, validity-checked), then burned the whole
