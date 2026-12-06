@@ -68,6 +68,21 @@ def _renumberish(instr: str | None) -> bool:
 _SUBPROV = re.compile(r"\b(ledd|punktum|bokstav|nr\.)", re.I)
 
 
+_PARA_IN_INSTR = re.compile(r"§\s*(\d+(?:\s*-\s*\d+)?)\s*([a-zA-Z])?(?![a-zA-ZæøåÆØÅ])")
+
+
+def _names_other_para(instruction: str | None, para: str) -> bool:
+    """True when the op's instruction names a DIFFERENT § than the one it is filed under — e.g.
+    '§ 38 b første ledd skal lyde:' filed as §38. Such ops are mis-associated: a flag from them says
+    nothing about why `para` misses, so they must not pull it into an engine-gap bucket (the 2026-08-16
+    over-attribution: avtaleloven §38 = OCR-era spelling + uncaptured reform, blamed on §38b's ledd ops)."""
+    m = _PARA_IN_INSTR.search(instruction or "")
+    if not m:
+        return False                      # no § named ('Første ledd skal lyde') -> trust the filing
+    named = "§" + re.sub(r"\s+", "", m.group(1)) + (m.group(2) or "").lower()
+    return named.lower() != (para or "").replace(" ", "").lower()
+
+
 def _runtime_ops(law: str) -> list[dict]:
     """The ops the RUNTIME replays (`pipeline.load_ops`, from segments.jsonl + streams), tagged with
     `kind` the way `amendments.load_for` tags them, so non-dev laws attribute against what actually ran
@@ -99,9 +114,11 @@ def classify_law(law: str, dk: str, ops_loader=None):
 
     ops_by_para: dict[str, list] = defaultdict(list)
     for o in ops:
-        if o["para"]:
+        if o["para"] and not _names_other_para(o.get("instruction"), o["para"]):
             ops_by_para[o["para"]].append(o)
-    flagged = {f["para"] for f in flags if f.get("para")}
+    # a flag only implicates the engine when it comes from an op that really targets that para
+    flagged = {f["para"] for f in flags
+               if f.get("para") and not _names_other_para(f.get("instruction"), f["para"])}
 
     misses = []
     for p, truth in statutory.items():

@@ -20,6 +20,11 @@
   engine-gap:struct 6%. The 10-05 "~45% coverage" framing is retired — coverage (uncaptured+base-missing) is now 11.3%
   of provisions; the ledd/struct engine tail (11.7%) is the largest lever, with the known over-attribution caveat.
 
+- **`loss_breakdown` mis-filed-op filter.** An op/flag whose instruction names a different § than its filing
+  ('§ 38 b første ledd …' under §38) no longer pulls that provision into an engine-gap bucket. Effect is small —
+  dev report unchanged (602/829, ledd 100), corpus ledd 1,768->1,736, struct 478->456 — and the 08-16 example
+  (avtaleloven §38) has a REAL flagged 1983 '§ 38 første og annet ledd' op, so that note's "no op at all" no
+  longer holds. Conclusion: the engine tail ranking is real, not an attribution artifact.
 - **Superseded todo entries moved here (2026-12-06):**
   - [ ] **Complete the HISTORICAL register (repealed laws) — the real lever is FULL-HARVEST SEGMENTATION,
     not a download.** **Segmentation half DONE 2026-12-06 (all 1877–2000 issues in `segments.jsonl`); remaining

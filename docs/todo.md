@@ -12,8 +12,10 @@
 coverage (uncaptured-amdt + base-missing) 11.3% · applied-wrong 7.3% · engine ledd+struct 11.7% · OCR 8.1%.
 Coverage is no longer dominant — the ledd/struct ENGINE tail is now the largest single bucket (24%+6% of
 misses). Not like-for-like with the 10-05 figure (35% match / ~45% coverage, 90 laws, a lost scratch script,
-different bucket definitions). Caveat (done.md 08-16): `engine-gap:ledd` over-attributes — it absorbs
-OCR-era spelling drift / blanket reforms near flagged ledd ops.
+different bucket definitions). The 08-16 over-attribution worry is SMALL: filtering mis-filed ops
+(instruction names another §, e.g. '§ 38 b …' filed as §38) moves only ~50 corpus misses (ledd 1,768->1,736,
+struct 478->456); avtaleloven §38 itself carries a real unapplied 1983 'første og annet ledd' op. The engine
+tail is genuinely the largest lever (provisions may still mix it with spelling drift).
 
 - [ ] **ledd-on-OCR application engine** — the residual assembly tail (~17%, ~2,200 ledd sub-provision
   ops that flag because OCR bases lack clean ledd boundaries). The real remaining CODE lever, but a
