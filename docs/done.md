@@ -1,5 +1,25 @@
 # Done
 
+## 2026-12-06 — Propagated the full corpus downstream (register, applicator, attribution)
+
+- **Law register rebuilt from `segments.jsonl`** (ab6758d). The todo pointer was wrong — `source/eval/build_register.py`
+  is the eval-only AMENDMENT register (answer key); the law register is `source/scrape/build_law_register.py`, which
+  read only the legacy act-index segmentation cache. Added `collect_acts_from_segments()`: `original` = datokode with
+  provision rows + an enactment heading + nr <= 200 (provision rows alone also occur for forskrifter); amend edges from
+  law-targeted `amend_scope`/`amend_op`. ~Half of row `datokode` values are raw citation text ('11. april 1975 nr. 14')
+  — normalised via `cite_to_datokode`; partial ones ('1. juni') dropped. **2,055 -> 3,498 laws, 0 lost;
+  classification_qa target-unresolved 2,559 -> 0** (target-missing 33,599 unchanged — those are name-only cites with no
+  date+nr). Gate unchanged 602/829.
+- **Ledd applicator over the 128 in-force laws newly touched** (c1da452; gpt-4.1/llmkit, 0% Claude quota, ~1.5k
+  cases). +1,043 verified rows across 65 laws (3,856 -> 4,899 rows; 86 -> 151 laws); the other 63 had no flagged
+  sub-provision cases. applications_qa fired 3,592 -> 4,557, orphans 0; dev gate unchanged. Fixpoint loop now stops
+  when a fold adds no rows (the splice-verify residue otherwise re-extracts forever). Driver: scratchpad/apply_new/run.py.
+- **Corpus-wide attribution: `loss_breakdown --corpus`** (new mode; same buckets as the dev report, runtime ops via
+  `pipeline.load_ops`, over the 362 `convergence_corpus` laws). 11,866/19,243 = **61.7% match**; misses: engine-gap:ledd
+  24%, applied-wrong 19%, base-missing 15%, uncaptured-amdt 14%, applied-ocr-noise 12%, base-ocr-noise 9%,
+  engine-gap:struct 6%. The 10-05 "~45% coverage" framing is retired — coverage (uncaptured+base-missing) is now 11.3%
+  of provisions; the ledd/struct engine tail (11.7%) is the largest lever, with the known over-attribution caveat.
+
 ## 2026-12-06 — Segmentation worklist EXHAUSTED: corpus 1033 issues (Friday 12-04 burn + Sun 12-06 tail)
 
 Fri 2026-12-04 → Sun 12-06: Henrik reassigned Eivind's seg_g30–g59 (Eivind idle since 11-09), then the session burned

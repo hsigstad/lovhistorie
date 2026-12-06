@@ -2,22 +2,18 @@
 
 - **Segmentation worklist COMPLETE (2026-12-06) — corpus 1033 issues, every frozen Lovtidend issue in
   `segments.jsonl`.** Session logs (2026-10-05 → 12-06) moved to done.md 2026-12-06. Quality: see done.md.
-- [ ] **NEXT — propagate the full corpus downstream (everything below was last built on ~318 issues, 10-14):**
-  1. **Rebuild the law register** from the full corpus (`source/eval/build_register.py`; `data/law_register.jsonl`
-     last written 2026-10-14) and re-run the `classification_qa` queue — the register-incompleteness items
-     (target-missing / target-unresolved) should shrink.
-  2. **Re-run the ledd applicator** for in-force laws NEWLY touched by the Dec segmentation
-     (`data/applications.jsonl` covers only the 86 laws the corpus touched on 2026-10-14) — `apply_fold
-     extract|apply|fold` per the RUN recipe in `docs/notes/llm_ledd_applicator.md`, gated per law.
-  3. **Re-measure the per-provision attribution** (done.md 2026-10-05: 35% match / ~19% assembly / ~45%
-     data-coverage) on the full corpus — that 45% was attributed to UN-SEGMENTED issues, which no longer exist.
+- Full corpus propagated downstream 2026-12-06 (register 3,498 laws, applicator 151 laws, corpus attribution)
+  — see done.md 2026-12-06 "Propagated".
 
 ## Reconstruction-quality follow-ups (2026-10-05 — see done.md attribution)
 
-Attribution on the 90 base-reconstructable in-force laws (4,352 provisions): 35% match · ~19% assembly
-(code) · ~45% data/coverage (un-segmented issues + stream gaps) · ~0% segmenter · ~0% OCR.
-**STALE as of 2026-12-06:** measured on the ~259-issue corpus; every issue is now segmented, so the
-coverage bucket must be re-measured (NEXT item 3 above) before re-ranking these levers.
+**Re-measured 2026-12-06 on the full corpus** (`python -m source.eval.loss_breakdown --corpus` ->
+`build/eval/loss_breakdown_corpus.md`; 362 reconstructable+scoreable laws, 19,243 provisions): **61.7% match** ·
+coverage (uncaptured-amdt + base-missing) 11.3% · applied-wrong 7.3% · engine ledd+struct 11.7% · OCR 8.1%.
+Coverage is no longer dominant — the ledd/struct ENGINE tail is now the largest single bucket (24%+6% of
+misses). Not like-for-like with the 10-05 figure (35% match / ~45% coverage, 90 laws, a lost scratch script,
+different bucket definitions). Caveat (done.md 08-16): `engine-gap:ledd` over-attributes — it absorbs
+OCR-era spelling drift / blanket reforms near flagged ledd ops.
 
 - [ ] **ledd-on-OCR application engine** — the residual assembly tail (~17%, ~2,200 ledd sub-provision
   ops that flag because OCR bases lack clean ledd boundaries). The real remaining CODE lever, but a
