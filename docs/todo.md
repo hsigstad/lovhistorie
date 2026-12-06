@@ -5,8 +5,8 @@
   burned the whole giant tail g60–g89 too (prepped this session). ~1,560 giant chunks + 173 regular-issue units, 0 agent
   errors, every giant folded as its own gated commit (all gates passed). Tier-3 regular tail (skal_lyde 4..1, 154 issues)
   done in 4 batches. Calibration: ~98k tokens/giant chunk; ~3.1–3.3M tokens per 1% of weekly quota.
-  - **REMAINING (only):** 152 regular issues with **0 `skal lyde`** (forskrift/notice issues; ~110 chunks, ~3.5% quota).
-    Low coverage value; `python scratchpad/prep_batch.py 152 --tier1min 0` + `segment_workflow_sbk.js`.
+  - **2026-12-06: last 152 zero-`skal lyde` regular issues folded -> 1033 issues. The friday_issue_priority.json
+    worklist (all 774 frozen-but-unsegmented issues) is EXHAUSTED** — every issue is now in segments.jsonl.
   - Tooling: `scratchpad/fold_each.sh <seg_gN...>` folds one giant per gated commit under a flock
     (`scratchpad/.fold.lock`) — never wait on `pgrep -f fold_each` (waiters match each other's cmdline → deadlock,
     hit this session). `burn_shard_n.js` accepts `{dir,iid,n}`. Pass FULL 32-char iids (truncated ones = wrong paths).
