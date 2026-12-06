@@ -51,9 +51,10 @@ tail is genuinely the largest lever (provisions may still mix it with spelling d
   into the preceding op of the same scope (extend the `unit_key` reassembly to the op case). Would clean
   the ~83 garbage amend_op rows counted in the original 259 issues (count not re-measured on the 1033-issue corpus) at load time without re-segmenting. Small
   merge-wrong risk; prototype against the gate.
-- [ ] **(optional) dev-laws cutover onto `segments.jsonl`** — migrate the 9 dev laws off the cached
-  LTI/old `.gz` streams so the LEGACY build layer (`llm/*`, `build_{applied,gazette,omnibus,pointer}`,
-  now `# LEGACY`-marked) can be physically deleted. Will re-baseline the gate — do deliberately.
+- [ ] **Is the ledd applicator net-positive at all?** On the dev set it LOWERS the gate (577 -> 570 after the
+  2026-12-06 cutover; 602 -> 599 in Oct), and corpus current-text quality stayed flat in Oct (0.705 -> 0.706).
+  The 4,899 rows on 151 non-dev laws are unadjudicated. Before growing it: A/B corpus convergence with vs
+  without `data/applications.jsonl`, and look at the dev regressions (oreigningslova 18->14) for a mislocation class.
 - Point-in-time ground truth (HS future snapshots): needed to CREDIT pre-2001 amendment reconstruction,
   which current-text convergence (the only metric today) structurally cannot see.
 
@@ -119,7 +120,8 @@ and we improve the file one gated commit at a time (decisions.md 2026-10-04). Or
   char offsets (kills `overlap-10`). One commit per issue-batch, each passing S1 + `--diff`.
 - [~] **S3 — repoint `enactment_base`/`build_from_index` to READ `segments.jsonl`** — PARTLY DONE:
   `pipeline.enactment_base` falls back to `_base_from_segments` when no `data/enactment/<dk>.json` exists;
-  the 9 dev laws still read the committed enactment JSON (see the dev-laws cutover item). Original plan: (the `datokode`,
+  the 9 dev laws read the committed enactment JSON (as do the other 433 laws with one — that is the base
+  path, not legacy; the dev-law STREAM cutover is done 2026-12-06). Original plan: (the `datokode`,
   `klass=original` row → slice the frozen issue). Zero live LLM at build time; retire the throwaway
   `build/enactment/<datokode>.json`.
 - [ ] **S4 — archive the old locator (ONLY after S2/S3).** Archive the LIVE locate path + the regex

@@ -40,9 +40,10 @@ def replay(base: dict, ops: list, as_of: str | None = None, ledd_fallback=None):
     can't do) — their provisions are left as-is, never filled with invented text.
 
     `ledd_fallback(provision, instruction, new_text, op_type) -> str | None`: OPTIONAL applicator
-    tried when the deterministic ledd engine returns None on a sub-provision op (the LLM applicator
-    source.llm.apply_op). OFFLINE ONLY — runtime reconstruction passes None and stays deterministic
-    (rule 3); an offline pre-apply pass passes apply_op to bake the result into a derived stream.
+    tried when the deterministic ledd engine returns None on a sub-provision op — at runtime this is
+    `ledd_apply.make_fallback(law)`, a deterministic lookup of pre-located, splice-verified pointer rows
+    in data/applications.jsonl (no LLM at runtime, rule 3); `apply_fold.extract` passes a recording
+    fallback to capture flagged ops offline.
     """
     doc = dict(base)
     flags = []
@@ -85,7 +86,7 @@ def _apply_change_type(doc, op, flags, ledd_fallback=None):
             # sub-unit repeal — flag-don't-fabricate, and keeping it is far closer to current
             # than an empty provision).
             result = ledd.apply(doc.get(para, ""), instr, new)
-            if result is None and ledd_fallback:         # offline LLM applicator (apply_op)
+            if result is None and ledd_fallback:         # applications-layer fallback (ledd_apply)
                 result = ledd_fallback(doc.get(para, ""), instr, new, "repeal")
             if result is not None:
                 doc[para] = result

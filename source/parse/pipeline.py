@@ -162,38 +162,17 @@ def _split_chapter(new_text: str):
 # the LTI XMLs themselves are only ever touched by the offline build script (anti-gaming
 # lesson #7). Absent → skipped.
 _LTI_AMEND = amendments.DATA.parent / "lti_amendments.jsonl.gz"
-# Derived LLM sub-provision op stream (source.llm.amend): the correctly-attributed +
-# correctly-bounded ledd/punktum replace/insert ops the regex parser over-captures or
-# mis-files. Boundaries-only (payloads are verbatim source slices), read exactly like the
-# other derived streams; the ledd engine is idempotent (align) so overlap is safe. Absent → skipped.
-_LLM_AMEND = amendments.DATA.parent / "llm_amendments.jsonl.gz"
-# Derived omnibus-recovery stream (source.scrape.build_omnibus): secondary-target sections the
-# external/LTI streams mono-collapsed onto an omnibus act's primary law, re-recovered via the
-# format-agnostic LLM localizer + verbatim-anchored op extractor. Same schema; dedup below
-# guards the boundary so an op present in another stream is not applied twice. Absent → skipped.
-_OMNIBUS = amendments.DATA.parent / "omnibus_recovered.jsonl.gz"
-# Derived pre-2001 gazette-OCR recovery (source.scrape.build_gazette): the same localize-then-verify
-# path applied to amending-act bodies already on disk in data/lovtidend_text — recovers pre-2001
-# secondary-target/flat-omnibus amendments the regex gazette parser missed, no new harvest. NB: the
-# current-dump register undercounts these (many touch since-superseded text), so they help POINT-IN-
-# TIME more than convergence-to-current. Absent → skipped.
-_GAZETTE = amendments.DATA.parent / "gazette_recovered.jsonl.gz"
-# Derived PRE-APPLIED stream (source.scrape.build_applied): for provisions whose sub-provision ops
-# the deterministic ledd engine can't apply (OCR base lacks ledd markers), an OFFLINE pass replays
-# them with the LLM applicator (source.llm.apply_op — localize span + splice, span-guarded) and bakes
-# the FINAL provision text as a whole-provision op (carries its '§ N.' heading → replay overwrites via
-# the startswith('§') path, high-confidence). Dated at the provision's last op so it applies last.
-# Runtime just reads it (no LLM at runtime — rule 3). Absent → skipped.
-_APPLIED = amendments.DATA.parent / "applied_ops.jsonl.gz"
-_POINTER = amendments.DATA.parent / "pointer_ops.jsonl.gz"
+# The dev-only LEGACY streams (llm_amendments / omnibus_recovered / gazette_recovered / applied_ops /
+# pointer_ops, built by the 2026-08 OpenAI layer for the 9 dev laws only) were RETIRED 2026-12-06 (dev-law
+# cutover, HS): every law now replays the same inputs — national + LTI-reparse streams, pre-2001 via
+# amendments, the curated segments.jsonl corpus, and the applications layer. Gate re-baselined 602 -> 577.
 
 
 # Streams in application order, each tagged (rank, is_recovery). rank preserves the original
-# per-stream precedence for dedup (first-wins); is_recovery drives the gap-fill gate. PRIMARY =
-# external + LTI-reparse + LLM sub-provision; RECOVERY = LLM omnibus + pre-2001 gazette.
+# per-stream precedence for dedup (first-wins); is_recovery drives the gap-fill gate (no recovery stream
+# is registered since the 2026-12-06 legacy retirement; the gate stays for any future recovery source).
 def _ranked_streams():
-    return [(amendments.DATA, 0, False), (_LTI_AMEND, 1, False), (_LLM_AMEND, 2, False),
-            (_OMNIBUS, 3, True), (_GAZETTE, 4, True)]
+    return [(amendments.DATA, 0, False), (_LTI_AMEND, 1, False)]
 
 
 def _stream_sig():
@@ -238,7 +217,7 @@ def _overwrite_ok(base: dict, payload: str) -> bool:
             and bool(payload) and len(payload) > 80)
 
 
-def load_ops(target_law: str, include_applied: bool = True):
+def load_ops(target_law: str):
     """Ordered ops for a law WITH change_type + clean para. change_type ∈ {change, add, repeal,
     renumber, move, unknown}; renumber/move/unknown are left for replay to flag, not fabricate.
     Multi-provision new_text blocks are expanded to one op per provision.
@@ -274,39 +253,6 @@ def load_ops(target_law: str, include_applied: bool = True):
             if not is_recovery and para:
                 primary_paras.add(para)
             ops.append({**base, "para": para, "new_text": payload})
-    # PRE-APPLIED whole-provision results (offline LLM applicator). Appended last so a same-date tie
-    # resolves in their favour (stable sort); each carries its '§ N.' heading → replay overwrites.
-    # Excluded when building the applied stream itself (include_applied=False) to avoid a cycle.
-    if include_applied and _APPLIED.exists():
-        with gzip.open(_APPLIED, "rt", encoding="utf-8") as fh:
-            for line in fh:
-                d = json.loads(line)
-                if d.get("target_law") != target_law:
-                    continue
-                ops.append({
-                    "change_type": d.get("change_type", "change"),
-                    "instruction": d.get("instruction"),
-                    "date": d.get("date_in_force_resolved") or d.get("date_in_force"),
-                    "act": d.get("act_refid"), "para": d.get("paragraph"),
-                    "new_text": d.get("new_text"),
-                })
-    # POINTER-consolidated provisions (source.scrape.build_pointer): the LLM-holistic reconstruction of
-    # provisions the ledd engine mangles. Appended AFTER applied so a same-date tie resolves in their
-    # favour (stable sort) — pointer_apply supersedes the per-op apply_op fallback. Each carries its
-    # '§ N.' heading → replay overwrites deterministically. Same include_applied gate (offline-baked).
-    if include_applied and _POINTER.exists():
-        with gzip.open(_POINTER, "rt", encoding="utf-8") as fh:
-            for line in fh:
-                d = json.loads(line)
-                if d.get("target_law") != target_law:
-                    continue
-                ops.append({
-                    "change_type": d.get("change_type", "change"),
-                    "instruction": d.get("instruction"),
-                    "date": d.get("date_in_force_resolved") or d.get("date_in_force"),
-                    "act": d.get("act_refid"), "para": d.get("paragraph"),
-                    "new_text": d.get("new_text"),
-                })
     # S3b: UNION the corpus amend_op rows with the stream ops. The segments corpus holds ~951
     # pre-2001 amending acts absent from the post-2001 LTI stream; fallback-only (used only when
     # the streams were empty) silently DROPPED them for any law that also had post-2001 ops.
@@ -508,7 +454,7 @@ def reconstruct(target_law: str, as_of: str | None = None, base: str = "enactmen
     amendments dated <= base_as_of are skipped (already baked in); earlier dates are the honest floor.
     """
     b = enactment_base(target_law, base)
-    ops = load_ops(target_law, include_applied=(base != "2005"))
+    ops = load_ops(target_law)
     since = base_as_of(target_law, base)
     if since:
         ops = [o for o in ops if not o.get("date") or o["date"] >= since]

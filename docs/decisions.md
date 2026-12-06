@@ -2,6 +2,24 @@
 
 Committed design choices.
 
+## 2026-12-06 — Dev-law cutover: the dev set runs the corpus pipeline; gate re-baselined 602 -> 577 (HS)
+
+**Decision:** the 9 dev laws no longer read the five dev-only LEGACY streams (`llm_amendments`,
+`omnibus_recovered`, `gazette_recovered`, `applied_ops`, `pointer_ops` — built by the 2026-08 OpenAI layer for the
+dev laws ONLY). They replay exactly what every other law replays: the national + LTI-reparse streams, pre-2001,
+the `segments.jsonl` corpus ops, and the applications layer. The streams' builders (`llm/{amend,apply_op,
+pointer_apply}`, `scrape/build_{applied,gazette,omnibus,pointer}`) are deleted; the data is parked in the
+gitignored `data/legacy_archive/`. `parse/{gazette,inforce,endringslov}` stay (shared offline infra imported by
+non-legacy tools). **Gate re-baselined 602/829 -> 577/829** (G1-G3 PASS).
+
+**Why:** the 602 measured machinery the corpus never gets — chiefly `pointer_ops` (+19 of the 25; applied_ops +7,
+omnibus +6, llm_amendments +1, gazette 0, overlapping). A dev gate that scores a pipeline the published corpus
+doesn't run overstates corpus quality; 577 is the honest number for the real pipeline. Option offered and declined:
+port the pointer consolidator to the whole corpus first (revives code the 2026-10-04 decision retired).
+
+**Dev laws stay applicator-free:** populating them (285 verified rows) LOWERED the gate 577 -> 570 (oreigningslova
+18->14, 2007-06-29-75 214->209), so `apply_fold.extract` keeps skipping dev laws.
+
 ## 2026-11-30 — segments_quality: a law's base comes from ONE issue, never a cross-issue span merge (HS-approved)
 
 **Decision:** `enactment_bases()` groups a datokode's provisions by `(datokode, issue_id)` and

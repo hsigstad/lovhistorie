@@ -45,3 +45,4 @@ data/applied_ops.jsonl.gz
 data/pointer_ops.jsonl.gz
 # act index: derived from the public gazette segmentation cache, regenerable via build_act_index
 data/act_index.json
+data/legacy_archive/

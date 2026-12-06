@@ -1,5 +1,19 @@
 # Done
 
+## 2026-12-06 — Dev-law cutover: legacy streams retired, gate re-baselined 602 -> 577
+
+- HS chose "cut over at 577" (decisions.md 2026-12-06). Measured first: dropping the 5 dev-only streams -> 577;
+  each stream added back alone: pointer_ops 596 (+19), applied_ops 584, omnibus 583, llm_amendments 578,
+  gazette_recovered 577. Per-law at 577: rettsgebyr 17->8 and 1986-06-20-35 8->4 carry most of the loss.
+- Applicator on the dev laws (285 rows, fixpoint) made it WORSE: 577 -> 570 -> rows discarded; dev skip kept.
+- Deleted `llm/{amend,apply_op,pointer_apply}.py`, `scrape/build_{applied,gazette,omnibus,pointer}.py`; pipeline
+  reads only national + LTI streams (+ pre2001, segments ops, applications). Streams parked in
+  `data/legacy_archive/` (gitignored). `parse/{gazette,inforce,endringslov}` re-labelled shared offline infra.
+  Dev loss_breakdown regenerated (577/829: engine-gap:ledd 40%, uncaptured-amdt 22%); status.json 69.6%.
+- Superseded todo entry: - [ ] **(optional) dev-laws cutover onto `segments.jsonl`** — migrate the 9 dev laws off the cached
+    LTI/old `.gz` streams so the LEGACY build layer (`llm/*`, `build_{applied,gazette,omnibus,pointer}`,
+    now `# LEGACY`-marked) can be physically deleted. Will re-baseline the gate — do deliberately.
+
 ## 2026-12-06 — Propagated the full corpus downstream (register, applicator, attribution)
 
 - **Law register rebuilt from `segments.jsonl`** (ab6758d). The todo pointer was wrong — `source/eval/build_register.py`

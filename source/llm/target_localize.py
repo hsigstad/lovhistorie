@@ -242,7 +242,7 @@ def _tracked_law_dates():
         dk = Path(f).name.split(".")[0]
         if re.match(r"\d{4}-\d{2}-\d{2}-\d+$", dk):
             m.setdefault(dk[:10], set()).add(dk)
-    for s in ("amendments.jsonl.gz", "lti_amendments.jsonl.gz", "llm_amendments.jsonl.gz"):
+    for s in ("amendments.jsonl.gz", "lti_amendments.jsonl.gz"):
         p = data / s
         if not p.exists():
             continue

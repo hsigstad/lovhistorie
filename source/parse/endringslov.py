@@ -1,8 +1,7 @@
-# LEGACY (pre-flat-corpus; the 2026-08 OpenAI build pivot). NOT the current pipeline.
-# Current path: scrape/segment_prompt.py + the subagent fold -> data/segments.jsonl ->
-# parse/pipeline.reconstruct (deterministic, no LLM at runtime). This module only (re)builds
-# the cached dev-set op streams the gate reads; the runtime never imports it.
-# See CLAUDE.md "Pipeline map" and docs/decisions.md (2026-10-04).
+# SHARED OFFLINE INFRA (was marked LEGACY until the 2026-12-06 dev-law cutover). Not on the runtime path:
+# parse/pipeline.reconstruct never imports it. Kept because non-legacy offline tools import it
+# (llm/segment_issue, llm/target_localize, scrape/lti_amendments, parse/blanket -> gazette/inforce;
+# gazette -> endringslov). See CLAUDE.md "Pipeline map" and docs/decisions.md (2026-10-04, 2026-12-06).
 """Parse Norwegian endringslov (amendment) instructions and replay them.
 
 INTENT: turn the amendment instructions found in Norsk Lovtidend text into
