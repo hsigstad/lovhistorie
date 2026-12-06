@@ -1,82 +1,135 @@
-"""Work-the-queue pass: resolve `target-missing` amendment segments by LAW NAME.
+"""Resolve `target-missing` amendment rows by DATE + NAME against the gazette's own law identities.
 
-INTENT: many amend/repeal segments in `data/segments.jsonl` have no `target` datokode
-    because they cite the amended law by NAME ("om endringer i skatteloven", "lov om
-    jordmødre") rather than by date+nr. Match that name against the public law register's
-    titles and fill the target where the match is UNAMBIGUOUS (exactly one datokode).
-REASONING: the amendment's own title is public source evidence for which law it targets;
-    the register supplies the name->datokode map. Only single-match (unambiguous) fills are
-    written — ambiguous names (e.g. two skatteloven) are left for human review, never guessed.
-    This shrinks the biggest classification_qa bucket; the --diff gate confirms no regression.
-ASSUMES: `data/segments.jsonl` + `data/law_register.jsonl`. Idempotent; zero LLM.
+INTENT: `python -m source.scrape.resolve_targets [--check]` fills `target` on law-targeted
+    `amend_scope` / `amend_op` rows of `data/segments.jsonl` whose citation lacks a law number
+    ("lov av 21. februar 1930 om skifte"), so `cite_to_datokode` could not resolve it.
+    A cite's DATE selects candidate laws enacted that day; one candidate -> resolve; several ->
+    resolve only on a unique, clear title match ("om skifte" vs the candidate headings) — even a
+    single same-day candidate must match by name (date-only fills scored 0.71 held-out); otherwise
+    leave it unresolved. Every fill carries `target_by: "date+name"`.
+REASONING (HS decision 2026-12-06, option a): the identity index is built ONLY from the gazette —
+    laws enacted in `segments.jsonl` (provision rows + enactment heading, nr <= 200), titled by
+    their own enactment heading in the frozen OCR — NOT from `data/law_register.jsonl` (which mixes
+    in the Lovdata gjeldende list and stays validation-side per the 2026-08-23 ruling). So a fill is
+    derived from public gazette text alone. Precision is measured, not assumed: `--check` hides the
+    nr on cites that HAVE one and scores the resolver against the parsed truth.
+ASSUMES: `data/segments.jsonl` + frozen issues (data/lovtidend_text). Idempotent; zero LLM.
+    Replaces the pre-schema-v2 name resolver (klass amend/repeal + `title`), which no longer matched
+    any row.
 """
 from __future__ import annotations
 
 import json
 import re
-from collections import defaultdict
+import sys
+from collections import Counter, defaultdict
 from pathlib import Path
+
+from source.scrape import fold_segmentation as F
+from source.scrape.build_law_register import collect_acts_from_segments
 
 _REPO = Path(__file__).resolve().parents[2]
 SEG = _REPO / "data" / "segments.jsonl"
-REG = _REPO / "data" / "law_register.jsonl"
+
+_DATE = re.compile(r"\b(\d{1,2})\.?\s*([a-zæøå]{3,})\.?\s+(\d{4})", re.I)
+_STOP = set("""om av i og til for fra frå med ved på paa en et den det de lov lova loven lovene lover
+    endring endringer endringar forandring forandringer forandringar tillegg tillæg tilleggslov
+    um nr mai m v mv m.v osv samt eller angaaende angående indeholdende inneholdende""".split())
 
 
-def _norm(s: str) -> str:
-    return re.sub(r"\s+", " ", (s or "").lower()).strip()
+def _date(cite: str) -> str | None:
+    m = _DATE.search(cite or "")
+    if not m:
+        return None
+    mon = F._MONTHS.get(m.group(2).lower()) or F._MONTHS.get(m.group(2).lower()[:3])
+    return f"{m.group(3)}-{mon}-{int(m.group(1)):02d}" if mon else None
 
 
-def _name_index(reg):
-    short, longp = defaultdict(set), defaultdict(set)
-    for e in reg:
-        t = e.get("title") or ""
-        for m in re.finditer(r"\(([^)]*lov[ae]n?[^)]*)\)", t, re.I):
-            for tok in re.findall(r"\b\w+lov[ae]n?\b", m.group(1), re.I):
-                short[_norm(tok)].add(e["datokode"])
-        for tok in re.findall(r"\b\w+lov[ae]n?\b", t, re.I):
-            short[_norm(tok)].add(e["datokode"])
-        lm = re.search(r"\blov\s+om\s+(.+?)(?:\s*\(|$)", t, re.I)
-        if lm:
-            longp[_norm(lm.group(1))].add(e["datokode"])
-    return short, longp
+def _words(s: str) -> set[str]:
+    return {w for w in re.findall(r"[a-zæøå]{3,}", (s or "").lower()) if w not in _STOP}
 
 
-def _resolve(title, short, longp):
-    for tok in re.findall(r"\b\w+lov[ae]n?\b", title or "", re.I):
-        h = short.get(_norm(tok))
-        if h and len(h) == 1:
-            return next(iter(h))
-    lm = re.search(r"\blov\s+om\s+(.+)$", title or "", re.I)
-    if lm:
-        p = _norm(lm.group(1))
-        if p in longp and len(longp[p]) == 1:
-            return next(iter(longp[p]))
-        cand = {dk for ph, dks in longp.items()
-                if len(p) > 8 and (ph.startswith(p) or p.startswith(ph)) for dk in dks}
-        if len(cand) == 1:
-            return next(iter(cand))
-    return None
+def _subject(cite: str) -> set[str]:
+    """Content words of the cite's 'om …' subject (what the law is about)."""
+    m = re.search(r"\b(?:om|um|angaaende|angående|indeholdende|inneholdende)\b(.*)$", cite or "", re.I)
+    return _words(m.group(1) if m else cite)
 
 
-def run(write=True):
-    reg = [json.loads(l) for l in open(REG)]
-    short, longp = _name_index(reg)
-    rows = [json.loads(l) for l in open(SEG)]
-    filled = 0
-    for s in rows:
-        if s.get("klass") in ("amend", "repeal") and not s.get("target"):
-            dk = _resolve(s.get("title"), short, longp)
-            if dk:
-                s["target"] = dk
-                s["target_by"] = "name"      # provenance: resolved from the title, not parsed
-                filled += 1
+def gazette_index() -> dict[str, list[tuple[str, set[str]]]]:
+    """date -> [(datokode, title words)] for every law ENACTED in the gazette corpus."""
+    idx = defaultdict(list)
+    for a in collect_acts_from_segments():
+        if a["klass"] == "original" and a.get("datokode"):
+            dk = a["datokode"]
+            idx["-".join(dk.split("-")[:3])].append((dk, _words(a.get("title") or "")))
+    return idx
+
+
+def resolve(cite: str, idx) -> tuple[str | None, str | None]:
+    d = _date(cite)
+    if not d or d not in idx:
+        return None, None
+    cands = idx[d]
+    # date alone is NOT enough even with one candidate: the true target's own enactment may be absent
+    # from the index (held-out precision of date-only fills was 0.71) — always require the name to agree.
+    subj = _subject(cite)
+    if not subj:
+        return None, None
+    scored = sorted(((len(subj & tw) / len(subj), dk) for dk, tw in cands), reverse=True)
+    best, runner = scored[0], (scored[1] if len(scored) > 1 else (0.0, None))
+    # clear winner: covers MORE than half the subject words (0.5 let 'militær straffelov' match the general
+    # straffelov on one shared word) and strictly beats every other candidate
+    if best[0] > 0.5 and best[0] > runner[0]:
+        return best[1], "date+name"
+    return None, None
+
+
+def _law_rows(rows):
+    for r in rows:
+        if r.get("klass") in ("amend_scope", "amend_op") and r.get("instrument") != "forskrift":
+            yield r
+
+
+def check(rows, idx) -> None:
+    """Held-out precision: on cites that DO carry a nr, strip it and score the resolver."""
+    res = Counter()
+    seen = set()
+    for r in _law_rows(rows):
+        tgt, cite = r.get("target"), r.get("target_cite") or ""
+        if not tgt or (cite, tgt) in seen:
+            continue
+        seen.add((cite, tgt))
+        hidden = re.sub(r"\bnr\.?\s*\d+", "", cite, flags=re.I)
+        got, how = resolve(hidden, idx)
+        res[(how, "abstain" if got is None else ("right" if got == tgt else "WRONG"))] += 1
+    for how in ("date+name",):
+        ok, bad = res[(how, "right")], res[(how, "WRONG")]
+        if ok + bad:
+            print(f"  {how:<10} right {ok:5d}  wrong {bad:4d}  precision {ok / (ok + bad):.3f}")
+    print(f"  abstained {res[(None, 'abstain')]} of {sum(res.values())} distinct (cite, target) pairs")
+
+
+def run(write: bool = True) -> Counter:
+    rows = [json.loads(l) for l in open(SEG, encoding="utf-8")]
+    idx = gazette_index()
+    if not write:
+        check(rows, idx)
+    filled = Counter()
+    for r in _law_rows(rows):
+        if r.get("target"):
+            continue
+        dk, how = resolve(r.get("target_cite") or "", idx)
+        if dk:
+            r["target"], r["target_by"] = dk, how
+            filled[how] += 1
     if write and filled:
         with open(SEG, "w", encoding="utf-8") as fh:
-            for s in rows:
-                fh.write(json.dumps(s, ensure_ascii=False) + "\n")
+            for r in rows:
+                fh.write(json.dumps(r, ensure_ascii=False) + "\n")
     return filled
 
 
 if __name__ == "__main__":
-    n = run()
-    print(f"resolved {n} target-missing segments by name -> {SEG.relative_to(_REPO)}")
+    dry = "--check" in sys.argv[1:]
+    n = run(write=not dry)
+    print(("would resolve " if dry else "resolved ") + f"{sum(n.values())} rows {dict(n)}")
