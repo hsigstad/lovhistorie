@@ -2,16 +2,27 @@
 
 - **Segmentation worklist COMPLETE (2026-12-06) — corpus 1033 issues, every frozen Lovtidend issue in
   `segments.jsonl`.** Session logs (2026-10-05 → 12-06) moved to done.md 2026-12-06. Quality: see done.md.
+- [ ] **NEXT — propagate the full corpus downstream (everything below was last built on ~318 issues, 10-14):**
+  1. **Rebuild the law register** from the full corpus (`source/eval/build_register.py`; `data/law_register.jsonl`
+     last written 2026-10-14) and re-run the `classification_qa` queue — the register-incompleteness items
+     (target-missing / target-unresolved) should shrink.
+  2. **Re-run the ledd applicator** for in-force laws NEWLY touched by the Dec segmentation
+     (`data/applications.jsonl` covers only the 86 laws the corpus touched on 2026-10-14) — `apply_fold
+     extract|apply|fold` per the RUN recipe in `docs/notes/llm_ledd_applicator.md`, gated per law.
+  3. **Re-measure the per-provision attribution** (done.md 2026-10-05: 35% match / ~19% assembly / ~45%
+     data-coverage) on the full corpus — that 45% was attributed to UN-SEGMENTED issues, which no longer exist.
 
 ## Reconstruction-quality follow-ups (2026-10-05 — see done.md attribution)
 
 Attribution on the 90 base-reconstructable in-force laws (4,352 provisions): 35% match · ~19% assembly
-(code) · ~45% data/coverage (un-segmented issues + stream gaps) · ~0% segmenter · ~0% OCR. So:
+(code) · ~45% data/coverage (un-segmented issues + stream gaps) · ~0% segmenter · ~0% OCR.
+**STALE as of 2026-12-06:** measured on the ~259-issue corpus; every issue is now segmented, so the
+coverage bucket must be re-measured (NEXT item 3 above) before re-ranking these levers.
 
 - [ ] **ledd-on-OCR application engine** — the residual assembly tail (~17%, ~2,200 ledd sub-provision
   ops that flag because OCR bases lack clean ledd boundaries). The real remaining CODE lever, but a
-  DELIBERATE gated project (on the recon path), NOT a quick fix. Best done after Friday with the larger
-  corpus as a test bed. Cheap slices already taken (nr-point, word_replace, §-OCR recovery, key-fix).
+  DELIBERATE gated project (on the recon path), NOT a quick fix. The full corpus (1033 issues, 2026-12-06)
+  is now available as the test bed. Cheap slices already taken (nr-point, word_replace, §-OCR recovery, key-fix).
   - **CONFIRMED the #1 deliverable lever (done.md 2026-10-12):** in-force per-law fidelity is bottlenecked
     HERE, not on coverage — folketrygd has 1,300 flagged `change` ops (post-2001 ops ARE present, they
     just don't apply on OCR bases). **DESIGN: `docs/notes/llm_ledd_applicator.md`**.
@@ -40,7 +51,7 @@ Attribution on the 90 base-reconstructable in-force laws (4,352 provisions): 35%
     (`segment_llm.py` = evaluated, not adopted).
 - [ ] **(optional) fold-side continuation-merge guard** — merge a mid-sentence/fragment `amend_op` back
   into the preceding op of the same scope (extend the `unit_key` reassembly to the op case). Would clean
-  the ~83 garbage amend_op rows in the EXISTING 259 issues at load time without re-segmenting. Small
+  the ~83 garbage amend_op rows counted in the original 259 issues (count not re-measured on the 1033-issue corpus) at load time without re-segmenting. Small
   merge-wrong risk; prototype against the gate.
 - [ ] **(optional) dev-laws cutover onto `segments.jsonl`** — migrate the 9 dev laws off the cached
   LTI/old `.gz` streams so the LEGACY build layer (`llm/*`, `build_{applied,gazette,omnibus,pointer}`,
@@ -50,11 +61,12 @@ Attribution on the 90 base-reconstructable in-force laws (4,352 provisions): 35%
 
 ## Curated segmentation + law register (PLAN, 2026-10-02 — see decisions.md)
 
-The long-term track. Harvest coverage is the binding constraint (register covers 10% of in-force laws),
-not the engine. Build the backbone, make the segmentation a curated dataset, then hand off to Eivind.
+The long-term track. Harvest coverage WAS the binding constraint (register covered 10% of in-force laws,
+2026-10-02); the full harvest is now segmented (2026-12-06), so the register just needs rebuilding. Build the backbone, make the segmentation a curated dataset, then hand off to Eivind.
 
 - [ ] **Complete the HISTORICAL register (repealed laws) — the real lever is FULL-HARVEST SEGMENTATION,
-  not a download.** No free top-down source lists repealed Norwegian laws (Lovdata excludes them;
+  not a download.** **Segmentation half DONE 2026-12-06 (all 1877–2000 issues in `segments.jsonl`); remaining
+  = rebuild the register from it (top NEXT item 1).** No free top-down source lists repealed Norwegian laws (Lovdata excludes them;
   norgeslover.no seeds from current text). The only authoritative public record of every law ever enacted
   is Norsk Lovtidend itself → segment the full NB harvest (1877–2000) bottom-up; every enacted law surfaces
   by identity. Permanent residual: pre-1877 laws (e.g. Grunnloven 1814) are outside the harvest window.
@@ -85,7 +97,8 @@ not the engine. Build the backbone, make the segmentation a curated dataset, the
     register → register-completeness, not resolvable here.
   - **target-unresolved 20** — CONFIRMED pure register-incompleteness (2026-10-04): all 20 are distinct
     repealed/old datokodes 1890–2000 absent from the register (in-force-only gjeldende + indexed issues
-    don't cover them). Resolves only when the HISTORICAL register is complete (full-harvest segmentation).
+    don't cover them). Resolves only when the HISTORICAL register is complete — segmentation done
+    2026-12-06; re-check after the register rebuild.
   - **overlap 10** — duplicate-body `find` edge cases — switch to native segment offsets once chunk
     caches refreshed.
 - [ ] **Two-level omnibus blocks** — split each omnibus `amend` segment into per-target sub-blocks
@@ -108,22 +121,27 @@ bases at median-sim 0.80). It is NO LONGER the binding constraint. The next move
 PERMANENT and OWNED: `segments.jsonl` is THE corpus artifact, the locator becomes its offline bootstrap,
 and we improve the file one gated commit at a time (decisions.md 2026-10-04). Ordered:
 
-- [ ] **S2 — fold the locator's refined offsets INTO `segments.jsonl`.** Replace `build_segments.py`'s
+- [x] **S2 — fold the locator's refined offsets INTO `segments.jsonl`.** DONE via Claude subagents with native
+  offsets (flat corpus migrated 2026-10-05; full worklist 2026-12-06 — see done.md). Original plan: Replace `build_segments.py`'s
   `frozen.find(body)` with the locator's start (`locate_body`) + `_NEXT_LAW`/LLM end, stored as NATIVE
   char offsets (kills `overlap-10`). One commit per issue-batch, each passing S1 + `--diff`.
-- [ ] **S3 — repoint `enactment_base`/`build_from_index` to READ `segments.jsonl`** (the `datokode`,
+- [~] **S3 — repoint `enactment_base`/`build_from_index` to READ `segments.jsonl`** — PARTLY DONE:
+  `pipeline.enactment_base` falls back to `_base_from_segments` when no `data/enactment/<dk>.json` exists;
+  the 9 dev laws still read the committed enactment JSON (see the dev-laws cutover item). Original plan: (the `datokode`,
   `klass=original` row → slice the frozen issue). Zero live LLM at build time; retire the throwaway
   `build/enactment/<datokode>.json`.
 - [ ] **S4 — archive the old locator (ONLY after S2/S3).** Archive the LIVE locate path + the regex
   locator stack (`_regex_start`, `_HEAD`/`_repair_headings`; per the 2026-08-14 "retire regex only after
   migration" policy). `locate_body`/`segment_issue` survive as OFFLINE correction tools that write curated
   offsets, never a runtime path.
-- [~] **S2 via CLAUDE SUBAGENTS, not OpenAI (decided HS 2026-10-04).** Pilot + 6-issue Workflow proved the
+- [x] **S2 via CLAUDE SUBAGENTS, not OpenAI (decided HS 2026-10-04).** DONE — this is how all 1033 issues
+  were segmented (flat 16-kind schema in `segment_prompt.py`). Original note: Pilot + 6-issue Workflow proved the
   base path: subagent given ONLY public OCR returns verbatim-anchored acts + provisions (reading through OCR
   §-glyph garbles "S 2."→§2 the regex drops); base 2000-07-07-68 0.000→**0.976**, planteforedler 0→0.905.
   $0 OpenAI; reproducibility lives in the git-tracked file. Infra committed (6568b87). Next: implement the
   v2 schema below, re-validate the 6-batch, scale to ~121.
-- [ ] **SEGMENTATION SCHEMA v2 — finalized from two stress-tests (2026-10-04).** The two tests pulled
+- [x] **SEGMENTATION SCHEMA v2 — finalized from two stress-tests (2026-10-04).** ADOPTED: the flat
+  char-partition is the live schema (`segment_prompt.SCHEMA`). Original design note: The two tests pulled
   OPPOSITE ways: whole-§/ledd wants THIN ops (verbatim verb + payload span, no decomposition); renumber/
   word-replace/positional-insert want STRUCTURED fields or downstream must re-parse OCR-dirty prose / align
   content that doesn't exist (chapters). Resolution — **located-not-computed, but "located" includes typed
