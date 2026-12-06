@@ -63,9 +63,10 @@ The long-term track. Harvest coverage WAS the binding constraint (register cover
 2026-10-02); the full harvest is now segmented (2026-12-06), so the register just needs rebuilding. Build the backbone, make the segmentation a curated dataset, then hand off to Eivind.
 
 - [ ] **Historical register (repealed laws) — residual only.** Both halves done 2026-12-06: all 1877–2000 issues
-  segmented, and the law register rebuilt from `segments.jsonl` (3,498 identities; done.md 2026-12-06). Remaining:
-  name-only amendment targets (33,599 `target-missing` — "lov av 25. februar 1927 om forandringer …", no nr) need a
-  name -> datokode resolver against register titles. Permanent residual: pre-1877 laws (Grunnloven 1814) are outside
+  segmented, and the law register rebuilt from `segments.jsonl` (3,498 identities; done.md 2026-12-06). Number-less
+  targets resolved by date+name 2026-12-06 (5,431 rows, held-out precision 0.982; `source/scrape/resolve_targets.py`).
+  Remaining `target-missing` 28,168: ~5.8k EMPTY cites (re-segmentation only), cites whose target's enactment isn't
+  in the gazette index (e.g. 1927-02-25), ambiguous same-day names, and name-only cites with no date. Permanent residual: pre-1877 laws (Grunnloven 1814) are outside
   the harvest window.
 - [ ] **Refresh the LTI dump to 2025–2026 — CORPUS-CURRENCY, not a metric lever (re-tagged HS 2026-10-04).**
   `data/lti` dirs stop at 2024; the 77 missing in-force laws (40 in 2025, 37 in 2026) are all NEW

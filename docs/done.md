@@ -25,6 +25,13 @@
   dev report unchanged (602/829, ledd 100), corpus ledd 1,768->1,736, struct 478->456 — and the 08-16 example
   (avtaleloven §38) has a REAL flagged 1983 '§ 38 første og annet ledd' op, so that note's "no op at all" no
   longer holds. Conclusion: the engine tail ranking is real, not an attribution artifact.
+- **Number-less amendment targets resolved by date+name** (37d997a; HS chose option (a): gazette-only identities).
+  `resolve_targets.py` rewritten for schema v2 — index = laws ENACTED in `segments.jsonl` titled by their own heading,
+  never the register/gjeldende. Date-only fills were 0.71 precise held-out (the target's enactment is often absent and
+  a same-day sibling gets picked) so every fill needs a name match covering >half the subject words; 0.5 let 'militær
+  straffelov' hit the general straffelov. Final held-out precision 0.982 (593/604; several "wrong" are misprinted nrs
+  in the cite — e.g. 'nr. 17 om folketrygd' 1966 is really nr. 12). 5,431 rows filled; target-missing 33,599->28,168;
+  corpus convergence mean 0.810 unchanged (8 laws move ±, correct targets — partial-chain effect); dev gate 602/829.
 - **Superseded todo entries moved here (2026-12-06):**
   - [ ] **Complete the HISTORICAL register (repealed laws) — the real lever is FULL-HARVEST SEGMENTATION,
     not a download.** **Segmentation half DONE 2026-12-06 (all 1877–2000 issues in `segments.jsonl`); remaining
