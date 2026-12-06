@@ -183,15 +183,6 @@ Attribution on the 90 base-reconstructable in-force laws (4,352 provisions): 35%
 The long-term track. Harvest coverage is the binding constraint (register covers 10% of in-force laws),
 not the engine. Build the backbone, make the segmentation a curated dataset, then hand off to Eivind.
 
-- [x] **Law-identity register — bootstrap.** `source/scrape/build_law_register.py` → `data/law_register.jsonl`
-  (1451 identities from the 224 indexed issues; public, oracle-free). Committed 76a1af6.
-- [x] **Enrich register with Lovdata `gjeldende` (public in-force dataset).** Done 2026-10-04:
-  `build_law_register.load_gjeldende()` parses identity+lifecycle (title, departement, legalArea,
-  dateInForce) from the free no-auth download (`api.lovdata.no/.../gjeldende-lover.tar.bz2`, extracted to
-  `data/lovdata_gjeldende/`, gitignored). Register 1451→2053; in-force universe complete (754, all with
-  ministry/legal-area); `fulltext` + `lastChangedBy` NOT read (oracle). **CORRECTION to the prior plan:
-  Lovdata is IN-FORCE ONLY — it does NOT include repealed laws, so it does NOT complete the historical
-  register.** It completes the in-force universe + metadata and gives an in-force status signal.
 - [ ] **Complete the HISTORICAL register (repealed laws) — the real lever is FULL-HARVEST SEGMENTATION,
   not a download.** No free top-down source lists repealed Norwegian laws (Lovdata excludes them;
   norgeslover.no seeds from current text). The only authoritative public record of every law ever enacted
@@ -199,19 +190,6 @@ not the engine. Build the backbone, make the segmentation a curated dataset, the
   by identity. Permanent residual: pre-1877 laws (e.g. Grunnloven 1814) are outside the harvest window.
   Two-tier target resolution: in `gjeldende` = old-but-in-force (coverage gap); in neither = repealed/
   pre-window or garble.
-- [x] **Extend the G1 guard** to ban the reconstruction path from importing the law register. Done
-  2026-10-04: `gate._REGISTER_LITERAL` + the import-scan ban `build_law_register` / `law_register.jsonl`
-  in any `RECON_MODULES` file (text + AST). "Register flags, the gazette adjudicates" is now enforced in
-  code, not trust. Verified: PASS on the real recon path, FIRES on a planted import/literal violation.
-- [x] **Expand segmentation to the FULL NB harvest.** Done 2026-10-04: 914→1005/1033 issues (segmented
-  the 91 normal; +2 laws, forskrift-heavy). 1172 distinct acts. 28 giant bound volumes SHELVED (1-giant
-  probe: 1869–1911 repealed, 0 in-force recovery, ~600k tokens/9 laws — optional historical padding only).
-- [x] **Build in-force bases via the locator (`build_from_index`).** Done 2026-10-04: 74/78 index-harvestable
-  in-force laws built (95%), median-sim 0.80, 51/74 ≥0.5. In-force bases 9→83. Locator confirmed good at
-  scale; sub-0.5 are amendment-capped not locator failures. (4 empties: 1978-06-02-37/38, 1978-06-09-50,
-  1992-06-19-61 — bound-volume layout, revisit if needed.)
-- [x] **Post-2001 LTI path measured.** Done 2026-10-04: 302/438 built, median-sim 1.00, 89% ≥0.5. TRUE
-  in-force coverage = 385/754 (51%), ~321 ≥0.5. Undercount corrected (gazette-only probe said 11%).
 - [ ] **Refresh the LTI dump to 2025–2026 — CORPUS-CURRENCY, not a metric lever (re-tagged HS 2026-10-04).**
   `data/lti` dirs stop at 2024; the 77 missing in-force laws (40 in 2025, 37 in 2026) are all NEW
   enactments. They reconstruct near-trivially (base ≈ current, no history) so they move NEITHER metric
@@ -224,16 +202,6 @@ not the engine. Build the backbone, make the segmentation a curated dataset, the
 - [ ] **~59 scattered per-law LTI gaps (2003–2024)** — individual empties/parse-fails; lower priority.
 - [ ] **pre-1970 in-force tail (~100) = NB-gap** — NB digitised register/index-only for many old years, so
   largely unrecoverable from NB. The genuine hard residual; accept or seek a non-NB source.
-- [x] **`segments.jsonl` as curated truth.** Done 2026-10-04: `build_segments.py` → char-offset partition
-  (2459 segs / 312 law-bearing issues), filler explicit, `start_line` + `head` anchors + frozen sha
-  (`segments_meta.json`); offsets via `frozen.find(body)` (zero LLM); `segment_issue` now emits start/end.
-  Partition structurally clean (0 gap/overlap-end/sha-drift/head-mismatch).
-- [x] **`classification_qa.py` invariant suite (report).** Done 2026-10-04: coverage/overlap/sha/head +
-  klass↔marker + target-resolve. Baseline 388 violations = the work queue (target-missing 284, klass-marker
-  74, overlap 10, target-unresolved 20).
-- [x] **classification_qa `--diff` pre-commit gate.** Done 2026-10-04: fails if any violation category
-  grows vs HEAD; installed as local `.git/hooks/pre-commit` (reinstall on fresh clones). Verified both
-  ways — blocks a degrading edit, allows an improving one.
 - [~] **Work the queue (ongoing).** Queue 388→353→**330**. Passes 2026-10-04: (1) `resolve_targets.py`
   filled 35 target-missing by law name (284→249, gated); (2) taught `classification_qa._AMEND_MARK` the
   archaic amendment/repeal verbs (brigde/bridge, forandr-, forleng-/lengjing, opph[øo]r, "tillegg til") —
@@ -292,19 +260,6 @@ bases at median-sim 0.80). It is NO LONGER the binding constraint. The next move
 PERMANENT and OWNED: `segments.jsonl` is THE corpus artifact, the locator becomes its offline bootstrap,
 and we improve the file one gated commit at a time (decisions.md 2026-10-04). Ordered:
 
-- [x] **S1 — second commit-gate signal (base-quality no-regression).** Done 2026-10-04:
-  `source/eval/segments_quality.py` (`report` + `--diff` gate). For each law whose enactment
-  (`klass=original`) offsets change vs HEAD, it slices the frozen issue, splits with the deterministic
-  `parse_provisions` (no LLM), and compares median per-provision similarity to current — RELATIVE
-  (HEAD-offsets vs working-offsets), so amendment drift cancels and the delta isolates the offset change.
-  FAILs if any touched law drops > 0.02; skips cleanly with no baseline / no answer key. Verified: no-change
-  skips, improvement passes, regression FAILs (exit 1, e.g. 1.000→0.049). Also made the gate REPRODUCIBLE:
-  `source/eval/install_hooks.py` (tracked) writes the two-signal `.git/hooks/pre-commit` (classification_qa
-  --diff THEN segments_quality --diff) — run `python -m source.eval.install_hooks` on fresh clones.
-  NOTE: current `report` shows median 0.000 / 13-of-57 ≥0.5 — a faithful diagnosis that segments.jsonl holds
-  the WEAK raw offsets today (e.g. 2000-07-07-68's "original" is a 223-char TOC fragment). That is exactly
-  what S2 fixes; S1 ensures S2 can only move those scores UP. V2: handle chapter-section (§N-M) ids (the
-  current `_REAL` regex scores only flat §N laws) and upgrade to full reconstruction once S3 lands.
 - [ ] **S2 — fold the locator's refined offsets INTO `segments.jsonl`.** Replace `build_segments.py`'s
   `frozen.find(body)` with the locator's start (`locate_body`) + `_NEXT_LAW`/LLM end, stored as NATIVE
   char offsets (kills `overlap-10`). One commit per issue-batch, each passing S1 + `--diff`.
@@ -451,9 +406,6 @@ bound volumes that `segment_issue` under-segments — this also caps existing `b
   applying `ny §` adds. Run `python -m source.eval.loss_breakdown` for the current attribution.
 - [ ] ~~OCR/LLM correction, multimodal re-OCR~~ — TESTED + DEPRIORITISED (2026-08-12,
   see done.md): safe but low ceiling; OCR is a minor contributor.
-- [x] ~~**Evaluate `martgra/lovdata-pipeline` §/ledd/chapter parser**~~ — DROPPED (~2026-09): pipeline
-  pivoted to LLM segmentation/op-extraction (`source/llm/`), so a deterministic structural parser is
-  obsolete. See `docs/notes/external_source_repos.md`.
 - [ ] **Renumber-target provisions (~35, the hard residual) — via TEXT-SIMILARITY MATCHING (prototyped
   2026-08-14, see done.md).** Instead of parsing `nåværende §X blir §Y`, align consecutive versions by
   `metrics.similarity` (bipartite mutual-best above threshold): a high text-match under a different id = a

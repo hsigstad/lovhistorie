@@ -2465,3 +2465,54 @@ Root-caused the breadth low outliers (≥.90-rate < 0.5). Three categories:
 are pre-2001 laws with no clean base → 0.97 gate mathematically unreachable (ceiling
 ~0.39). Two decisions pending. Secondary: `amendments.jsonl.gz` truncates
 `new_text` at 4000 chars (liftable from LTI XMLs).
+
+## 2026-12-06 — moved from todo.md (nightly hygiene: completed items)
+
+- [x] **Law-identity register — bootstrap.** `source/scrape/build_law_register.py` → `data/law_register.jsonl`  _(todo § Curated segmentation + law register (PLAN, 2026-10-02 — see decisions.md))_
+  (1451 identities from the 224 indexed issues; public, oracle-free). Committed 76a1af6.
+- [x] **Enrich register with Lovdata `gjeldende` (public in-force dataset).** Done 2026-10-04:  _(todo § Curated segmentation + law register (PLAN, 2026-10-02 — see decisions.md))_
+  `build_law_register.load_gjeldende()` parses identity+lifecycle (title, departement, legalArea,
+  dateInForce) from the free no-auth download (`api.lovdata.no/.../gjeldende-lover.tar.bz2`, extracted to
+  `data/lovdata_gjeldende/`, gitignored). Register 1451→2053; in-force universe complete (754, all with
+  ministry/legal-area); `fulltext` + `lastChangedBy` NOT read (oracle). **CORRECTION to the prior plan:
+  Lovdata is IN-FORCE ONLY — it does NOT include repealed laws, so it does NOT complete the historical
+  register.** It completes the in-force universe + metadata and gives an in-force status signal.
+- [x] **Extend the G1 guard** to ban the reconstruction path from importing the law register. Done  _(todo § Curated segmentation + law register (PLAN, 2026-10-02 — see decisions.md))_
+  2026-10-04: `gate._REGISTER_LITERAL` + the import-scan ban `build_law_register` / `law_register.jsonl`
+  in any `RECON_MODULES` file (text + AST). "Register flags, the gazette adjudicates" is now enforced in
+  code, not trust. Verified: PASS on the real recon path, FIRES on a planted import/literal violation.
+- [x] **Expand segmentation to the FULL NB harvest.** Done 2026-10-04: 914→1005/1033 issues (segmented  _(todo § Curated segmentation + law register (PLAN, 2026-10-02 — see decisions.md))_
+  the 91 normal; +2 laws, forskrift-heavy). 1172 distinct acts. 28 giant bound volumes SHELVED (1-giant
+  probe: 1869–1911 repealed, 0 in-force recovery, ~600k tokens/9 laws — optional historical padding only).
+- [x] **Build in-force bases via the locator (`build_from_index`).** Done 2026-10-04: 74/78 index-harvestable  _(todo § Curated segmentation + law register (PLAN, 2026-10-02 — see decisions.md))_
+  in-force laws built (95%), median-sim 0.80, 51/74 ≥0.5. In-force bases 9→83. Locator confirmed good at
+  scale; sub-0.5 are amendment-capped not locator failures. (4 empties: 1978-06-02-37/38, 1978-06-09-50,
+  1992-06-19-61 — bound-volume layout, revisit if needed.)
+- [x] **Post-2001 LTI path measured.** Done 2026-10-04: 302/438 built, median-sim 1.00, 89% ≥0.5. TRUE  _(todo § Curated segmentation + law register (PLAN, 2026-10-02 — see decisions.md))_
+  in-force coverage = 385/754 (51%), ~321 ≥0.5. Undercount corrected (gazette-only probe said 11%).
+- [x] **`segments.jsonl` as curated truth.** Done 2026-10-04: `build_segments.py` → char-offset partition  _(todo § Curated segmentation + law register (PLAN, 2026-10-02 — see decisions.md))_
+  (2459 segs / 312 law-bearing issues), filler explicit, `start_line` + `head` anchors + frozen sha
+  (`segments_meta.json`); offsets via `frozen.find(body)` (zero LLM); `segment_issue` now emits start/end.
+  Partition structurally clean (0 gap/overlap-end/sha-drift/head-mismatch).
+- [x] **`classification_qa.py` invariant suite (report).** Done 2026-10-04: coverage/overlap/sha/head +  _(todo § Curated segmentation + law register (PLAN, 2026-10-02 — see decisions.md))_
+  klass↔marker + target-resolve. Baseline 388 violations = the work queue (target-missing 284, klass-marker
+  74, overlap 10, target-unresolved 20).
+- [x] **classification_qa `--diff` pre-commit gate.** Done 2026-10-04: fails if any violation category  _(todo § Curated segmentation + law register (PLAN, 2026-10-02 — see decisions.md))_
+  grows vs HEAD; installed as local `.git/hooks/pre-commit` (reinstall on fresh clones). Verified both
+  ways — blocks a degrading edit, allows an improving one.
+- [x] **S1 — second commit-gate signal (base-quality no-regression).** Done 2026-10-04:  _(todo § Locator → `segments.jsonl` fold-in (PRIORITY, 2026-10-04 — see decisions.md))_
+  `source/eval/segments_quality.py` (`report` + `--diff` gate). For each law whose enactment
+  (`klass=original`) offsets change vs HEAD, it slices the frozen issue, splits with the deterministic
+  `parse_provisions` (no LLM), and compares median per-provision similarity to current — RELATIVE
+  (HEAD-offsets vs working-offsets), so amendment drift cancels and the delta isolates the offset change.
+  FAILs if any touched law drops > 0.02; skips cleanly with no baseline / no answer key. Verified: no-change
+  skips, improvement passes, regression FAILs (exit 1, e.g. 1.000→0.049). Also made the gate REPRODUCIBLE:
+  `source/eval/install_hooks.py` (tracked) writes the two-signal `.git/hooks/pre-commit` (classification_qa
+  --diff THEN segments_quality --diff) — run `python -m source.eval.install_hooks` on fresh clones.
+  NOTE: current `report` shows median 0.000 / 13-of-57 ≥0.5 — a faithful diagnosis that segments.jsonl holds
+  the WEAK raw offsets today (e.g. 2000-07-07-68's "original" is a 223-char TOC fragment). That is exactly
+  what S2 fixes; S1 ensures S2 can only move those scores UP. V2: handle chapter-section (§N-M) ids (the
+  current `_REAL` regex scores only flat §N laws) and upgrade to full reconstruction once S3 lands.
+- [x] ~~**Evaluate `martgra/lovdata-pipeline` §/ledd/chapter parser**~~ — DROPPED (~2026-09): pipeline  _(todo § Next engine work (the real remaining lift))_
+  pivoted to LLM segmentation/op-extraction (`source/llm/`), so a deterministic structural parser is
+  obsolete. See `docs/notes/external_source_repos.md`.
