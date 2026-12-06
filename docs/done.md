@@ -1,5 +1,193 @@
 # Done
 
+## 2026-12-06 — Segmentation worklist EXHAUSTED: corpus 1033 issues (Friday 12-04 burn + Sun 12-06 tail)
+
+Fri 2026-12-04 → Sun 12-06: Henrik reassigned Eivind's seg_g30–g59 (Eivind idle since 11-09), then the session burned
+everything left in `friday_issue_priority.json`: Tier-3 regular tail (154), giants g31–g89 (~1,560 chunks), and the
+152 zero-`skal lyde` regular issues. **668 → 1033 issues**, 0 agent errors, every giant/batch folded as its own gated
+commit. ~98k tokens/giant chunk; ~3.1–3.3M tokens ≈ 1% weekly quota (Friday ≈ 46→97%; Sunday tail ≈ 5%).
+
+- **`segments_quality report` (answer key present in the sandbox):** pre-Friday (6b20695) 106 bases scored,
+  median 0.894, ≥0.5 79/106 → now 127 scored, median 0.891, ≥0.5 91/127. All 106 prior bases UNCHANGED (0 flips).
+  21 newly scorable: median 0.812, 12/21 ≥0.5; weak ones are 1915–1946 enactments (base-vs-current naturally
+  low for long-amended old laws — spot-check before relying on them).
+- **Fold-queue deadlock (fixed):** waiters polling `pgrep -f fold_each.sh` matched each other's command lines,
+  stalling folds ~1h. `scratchpad/fold_each.sh` now takes a flock (`scratchpad/.fold.lock`).
+
+### Superseded todo entries (moved verbatim from todo.md)
+
+- **FRIDAY SEGMENTATION — 2026-12-04 session (DONE — ALL GIANTS FOLDED):** corpus **668 -> 881 issues**. Henrik
+  reassigned **Eivind's seg_g30–g59 range** to himself (Eivind idle since 2026-11-09; Henrik to inform him), then
+  burned the whole giant tail g60–g89 too (prepped this session). ~1,560 giant chunks + 173 regular-issue units, 0 agent
+  errors, every giant folded as its own gated commit (all gates passed). Tier-3 regular tail (skal_lyde 4..1, 154 issues)
+  done in 4 batches. Calibration: ~98k tokens/giant chunk; ~3.1–3.3M tokens per 1% of weekly quota.
+  - **2026-12-06: last 152 zero-`skal lyde` regular issues folded -> 1033 issues. The friday_issue_priority.json
+    worklist (all 774 frozen-but-unsegmented issues) is EXHAUSTED** — every issue is now in segments.jsonl.
+  - Tooling: `scratchpad/fold_each.sh <seg_gN...>` folds one giant per gated commit under a flock
+    (`scratchpad/.fold.lock`) — never wait on `pgrep -f fold_each` (waiters match each other's cmdline → deadlock,
+    hit this session). `burn_shard_n.js` accepts `{dir,iid,n}`. Pass FULL 32-char iids (truncated ones = wrong paths).
+  - **segments_quality report (2026-12-06, run here — answer key IS present in this sandbox):** pre-Friday
+    (6b20695) 106 bases scored, median 0.894, >=0.5 79/106 → now 127 scored, median 0.891, >=0.5 91/127. All 106
+    previously-scored bases UNCHANGED (0 flips). 21 newly scorable laws: median 0.812, 12/21 >=0.5; the weak new
+    ones are 1915–1946 enactments (e.g. 1917-12-14-17 0.000, 1940-03-15-3 0.014) — base-vs-CURRENT similarity is
+    expected low for long-amended old laws, so not by itself a segmentation error; spot-check before relying on them.
+
+- **FRIDAY SEGMENTATION — 2026-11-27 session (DONE — Henrik's range EXHAUSTED):** Recomputed missing from
+  disk (`scratchpad/recompute_missing.py` — authoritative, validity-checked), then burned the whole
+  remaining seg_g0–g29 tail across **7 calibrated workflows** (each sized to complete, not get cut mid-run):
+  267 chunks, **0 agent errors**, ~35M subagent tokens, weekly cap hit 95% at the end (not before). Folded
+  **ALL 19 giants → corpus 647→668 issues** (7 commits, each gated + LFS-pushed): g1,g2,g3,g6,g13,g14,g15,
+  g17,g18,g23 → g22,g27,g4 → g24,g9,g7 → g12 → g16 → g19 → g11 → g8+g28 (after the gate fix below).
+  seg_g30–g59 = **Eivind's range, untouched.** Henrik's seg_g0–g29 range is now EXHAUSTED.
+  - **g8 `17055e0a` + g28 `f9f3d1dd` — RESOLVED & folded (2026-11-30, HS-approved gate fix).** They tripped
+    a **latent `segments_quality` bug**: `enactment_bases()` concatenated a datokode's provision char-spans
+    across ALL issues, but spans are per-issue offsets into different frozen texts, so a law enacted in two
+    issues got a garbage merged base (g8 re-enacts `1958-12-12-10` yrkesskadetrygd, already in `8ccf8ae4` at
+    82 provisions → folding flipped its span-set → corrupt merge → 0.639→0.486; 13 datokodes were already
+    multi-issue in HEAD). **Fix (decisions.md 2026-11-30):** key each datokode's base to a SINGLE issue —
+    fullest enactment, tie→smaller issue (original over bound-volume reprint), tie→issue_id. Verified: zero
+    scorable bases flip, so g8 (12 new laws) + g28 (~25 new laws) bank clean; all three gates pass.
+  - **NEXT FRIDAY:** Henrik's giants are done — remaining lever is (a) **Eivind's seg_g30–g59** (ranks 30+,
+    ~936 chunks on disk, mostly 0/N) if the division is revisited; (b) the low-density tail g60–90
+    (unprepped). Resume is cheap: recompute from disk, shard, fold per complete giant. Driver:
+    `scratchpad/{recompute_missing,fold_ready}.py` + `burn_shard.js`. NB on a keyed host (data/current set)
+    re-run `segments_quality report` to confirm the base-quality numbers after the enactment_bases fix.
+
+  cidx set across all 21 Henrik giants — 8 concurrent `burn_shard.js` shards → **banked ~473 chunks
+  (739 → 266 missing)**, hit the weekly cap. **Corpus stays 645 issues** — g8 `17055e0a` reached 39/39
+  but its fold is **gate-blocked** (see below); every other giant is 1-16 chunks short.
+  - **⚠ MISPLACED-OUTPUT BUG (recovered):** some subagents wrote their chunk to `seg_g<N>/out/` **relative
+    to the repo root** instead of the absolute `scratchpad/seg_g<N>/out/` path in the prompt. 158 valid
+    chunks were sitting in root-level `seg_g*/` dirs, uncounted. Merged them into scratchpad (preferring
+    the valid copy where the scratchpad one was an empty 15-byte file), then removed the root dirs. Next
+    week: after any burn, also sweep `seg_g*/out` at repo root, or harden `burn_shard.js` to `cd` / assert
+    the absolute outfile path before writing.
+  - **⚠ g8 `17055e0a` fold GATE-BLOCKED:** all 39 chunks present & valid, but `segments_quality --diff`
+    rejects the fold — base `1958-12-12-10` regresses **0.639 → 0.486** (one g8 chunk mis-segments content
+    touching that 1958 law's base). `classification_qa` passes (+718 target rows). NOT folded; working tree
+    restored. Next session: diff which g8 chunk introduces `1958-12-12-10` base segments, fix/drop it, then
+    re-fold. Do NOT force past the gate.
+  - **✅ git-LFS gate CLEARED (Henrik: forward-only LFS):** `data/segments.jsonl` is now git-LFS-tracked
+    (commit `f54c743`, pushed). Folds past GitHub's 100 MB limit are unblocked — new versions store as LFS
+    pointers. The pre-commit `--diff` gate helpers (`_git_head_version` in `classification_qa`, `_head_file`
+    in `applications_qa`) now resolve an LFS pointer by reading `.git/lfs/objects/`, so they don't need the
+    git-lfs binary on PATH. **git-lfs is installed at `~/.local/bin/git-lfs` (v3.5.1), NOT system-wide** —
+    any session that folds/commits/checks-out `segments.jsonl` must have `~/.local/bin` on PATH, or the
+    working tree gets pointers instead of JSONL. (See `reference_git_lfs_educloud` memory + Eivind handoff.)
+  - **RESUME next week (CHEAP — only the missing cidx; 400 chunks already banked under
+    `scratchpad/seg_g*/out/`, durable on Educloud disk):** `scratchpad/burn_spec_resume.json` already holds
+    the missing-only spec (regenerated this session). Shard it across ~8 `burn_shard.js` workflows, then
+    `assemble_results.py <dir>` + `fold_append fold` each COMPLETE giant, gate + commit per giant (now
+    LFS-backed). ⚠ `burn_shard.js` reports `ok:true` when an agent *returns*, NOT when the out file lands —
+    always recompute missing from disk (`wf_units.json` cidx minus present `out/<iid>_<cidx>.json`), never
+    trust the workflow result array, and recompute with a validity check (a 15-byte `{"segments":[]}` is
+    NOT a done chunk). The 21 partial giants (densest first, banked/total; **266 missing**, post-merge):
+    seg_g1 `af1db44a` 573mk 34/35 · seg_g2 `9f63b3ac` 540mk 41/47 · seg_g3 `1b3fa975` 499mk 37/42
+    seg_g4 `365712be` 457mk 39/48 · seg_g6 `0e7d8748` 269mk 40/43 · seg_g7 `2b211353` 267mk 39/54
+    seg_g8 `17055e0a` 244mk 39/39 (GATE-BLOCKED) · seg_g9 `15ada757` 242mk 39/52 · seg_g11 `a1014507` 238mk 2/55
+    seg_g12 `0ffb6620` 238mk 25/41 · seg_g13 `d9f99fdc` 229mk 24/26 · seg_g14 `0fdfc472` 222mk 26/33
+    seg_g16 `10d016a8` 206mk 6/42 · seg_g17 `603ec326` 202mk 26/33 · seg_g18 `251f4d17` 186mk 23/28
+    seg_g19 `d8096f88` 130mk 1/41 · seg_g22 `01bb41a0` 93mk 28/33 · seg_g23 `156dda59` 84mk 24/32
+    seg_g24 `50bfa67b` 81mk 17/28 · seg_g27 `4d0d9da3` 72mk 26/34 · seg_g28 `f9f3d1dd` 71mk 22/38
+    Closest to foldable next week: g1 (1 miss), g13 (2), g6 (3), g3/g18/g22 (5), g2 (6), g14/g17 (7),
+    g23/g27 (8) — several giants per shard should complete in the first wave. (g8 needs the gate fix first.)
+
+- **FRIDAY SEGMENTATION — 2026-10-30 session (GIANTS):** Tier-1 is DONE; the 91 Tier-2 giants
+  (8,889 markers ≈ 47% of all remaining amendment coverage) are the only lever left. Validated the
+  giant chunk-stitch loop end-to-end on `bc9cc206` (10 chunks, 0 misses, gates pass → 637 issues),
+  then launched 6 concurrent workflows over the 30 densest giants (~1,186 chunks). **Hit the weekly
+  spend cap at ~21% (251/1,186 chunks done).** Salvaged the 2 giants whose every chunk landed —
+  `be0218598856` (110mk) + `f180c69351ed` (78mk) — folded clean, both --diff gates pass → **639 issues**
+  committed. Corpus is now **52 MB (over GitHub's 50 MB soft warning — consider git-LFS or external
+  storage soon).**
+  - **RESUME (cheap — only re-run the missing chunks; 174 completed chunks are banked on disk under
+    `scratchpad/seg_g*/out/`, which is in-repo persistent disk, NOT /tmp):** for each partial giant,
+    `python scratchpad/prep_giants.py` already wrote its `wf_units.json`; re-launch `burn_workflow.js`
+    with a compact spec `[{dir,iid,n}]` — subagents skip chunks whose `out/<iid>_<cidx>.json` exists?
+    NO: the workflow re-runs every unit, so to avoid re-paying, filter the spec to missing cidx only
+    (or just let assemble defer until complete). Partial giants awaiting tail chunks:
+    g0 `126d0417` 40/44 (634mk) · g5 `7530e26d` 41/47 (437mk) · g10 `38881a37` 46/55 (238mk) ·
+    g15 `c2098e2d` 35/39 (207mk) · g21 `efa991eb` 5/28 (106mk) · g26 `6c090474` 7/36 (72mk).
+  - **Also pre-staged, never launched:** giants 31–60 prepped into `scratchpad/seg_g30..59/` (+ the
+    low-density tail g60–90 unprepped). Driver scripts: `scratchpad/{prep_giants,burn_workflow,assemble_results}.py/js`.
+  - **NOTE for next run:** cost ran ~115k tokens/chunk; the full 91-giant burn is ~2,352 chunks ≈ 270M
+    tokens — budget across multiple weekly windows, folding+committing each complete giant as it lands.
+
+- **EIVIND HANDOFF — ACTIVE (2026-10-30):** Eivind is helping segment giants on his own Claude quota.
+  Self-contained agent-followable instructions: `docs/notes/eivind_segmentation_handoff.md` (clone +
+  restore `lovtidend_text.tar.gz` from `bi-dropbox:pipelines/lovhistorie/` + install hooks + run the
+  loop). **Division: Henrik owns giants ranked 0–29; Eivind owns ranks 30+** (prep script skips
+  Henrik's top-30 automatically, so no collision). OCR tarball is dated 2026-08-12 — Eivind's agent
+  verifies it holds his giants after restore. Email drafted to him 2026-10-30.
+
+- **FRIDAY SEGMENTATION — 2026-10-23/24 session:** corpus 384 -> 636 issues (+252) across 7 sequential
+  batches (384->514) + a 5-concurrent-workflow parallel burn (514->636); ~30M+ subagent tokens.
+  Finished the whole Tier-1 band (skal_lyde 22 down to 5) and a big chunk of Tier-3 (down to skal_lyde
+  2). REMAINING: the un-finished units of slices seg_p4/p5/p6 (API-throttle tail at session end; low-
+  value Tier-3 skal_lyde 2-3), the rest of Tier-3 (skal_lyde 1), and the 91 Tier-2 giants (>600k, need
+  the chunker; ~8,889 markers = the big remaining coverage lever). RESUME (per
+  friday_segmentation_worklist.md) — loop fully scripted in scratchpad/ (recreate if reset):
+  SEQUENTIAL one batch: `python scratchpad/prep_batch.py <N>` ranks friday_issue_priority.json by
+  skal_lyde DESC minus iids in segments.jsonl, preps + writes scratchpad/seg_batch/wf_units.json
+  (prints it for Workflow args) -> run scratchpad/segment_workflow.js (one subagent per unit, each
+  Writes {segments} to seg_batch/out/) -> `python scratchpad/assemble_results.py [dir]` builds
+  results.json (only issues whose every chunk is present) -> `python -m source.scrape.fold_append fold
+  --results scratchpad/seg_batch/results.json` -> commit data/segments.jsonl + data/segments_meta.json
+  (pre-commit hook runs both --diff gates). PARALLEL burn-mode (several slices at once): `python
+  scratchpad/prep_parallel.py <slice_size> <K> <exclude_csv> [start_k]` writes seg_p{start_k..}/ dirs;
+  launch K segment_workflow.js runs (one per dir's wf_units.json); fold each dir as its workflow
+  completes. Subagent outputs are durable on disk, so hitting the weekly limit mid-run never loses
+  finished work — just re-run the un-finished units (prep recomputes remaining, so nothing double-runs).
+  Anchor misses 0-3 per slice (<1.5%) are normal; empty-chunk issues are auto-deferred.
+  (2026-10-17 predecessor: 318 -> 384, +66.)
+
+
+- [~] **FRIDAY (also in Todoist, P1 2026-10-09): segment the remaining issues** — the ~45% coverage gap is
+  the top lever. Prioritized worklist: `docs/notes/friday_segmentation_worklist.md` (292 amendment-dense
+  regular issues first, then 91 giants). New prompt (`segment_prompt.py`) already tightened to cut
+  spurious amend_op rows. Fold → gates → commit per the hook.
+  - **DONE 2026-10-12 (see done.md): top-50-densest Tier 1 segmented, corpus 259→313** (HS ~20M-token
+    cap). Pipeline now TRACKED: `source/scrape/fold_append.py` (prepare/fold around
+    `fold_segmentation`, empty-chunk guard). Both one-shot + chunked paths validated; every batch gated.
+  - **REMAINING: ~238 Tier-1 issues** (the sub-54-`skal_lyde` regular tail) **+ 91 Tier-2 giants.** Resume:
+    rank `friday_issue_priority.json` minus current `segments.jsonl` iids (densest first), then
+    `python -m source.scrape.fold_append prepare --iids …` → Workflow (one subagent per unit,
+    `segment_prompt.SCHEMA`) → `fold_append fold` → gates → commit, batches of ~12. Each batch ~2-4M tokens.
+
+- [ ] **S5 — full-corpus run POPULATES `segments.jsonl`** (not a throwaway dir), gated on S1. This is the
+  deferred "clean corpus run", now re-stated against the current stack's bar (see below), not the stale
+  regex-era numbers.
+- [ ] **The 22 giant bound volumes (>600k chars) — SPLIT + fan out to separate agents (HS 2026-10-04).**
+  Too large for one subagent context (up to 3.7M chars ≈ ~930k tokens). Plan: split each giant at
+  reasonable boundaries (per-year, or at detected act-cluster gaps), hand each chunk to its own subagent,
+  then stitch the anchored results back against the single frozen issue text (offsets are global, so
+  chunk-local anchors still resolve via `frozen.find`). Low in-force value (old repealed laws) but needed
+  for a complete historical register. Do AFTER the 121 normal issues validate the per-issue path.
+
+
+> **RESUME POINT (2026-10-05, HS paused at usage limit).** Flat corpus = **253/312 small issues committed**
+> (0 structural violations; base-quality median 0.947). Pipeline + chunker DONE and validated (giant
+> be2815f061: one-shot 98% `other` → chunked 1.14%, gap-free). The giant + flagged chunk Workflows were
+> STOPPED mid-run; scratchpad (`/tmp/.../scratchpad`) and same-session Workflow cache will NOT survive the
+> reset — so resume with a clean re-run. **Remaining budget ≈ 82M tokens (42 giants) + ~5M (16 flagged).**
+>
+> PENDING → full ~312-issue corpus:
+> - **16 flagged** (14 "missing-acts" bound volumes + 2 output-token failures) + the already-validated
+>   giant → fold → ~270.
+> - **42 giants** (>600k chars; the `>600k` issues in `segments.jsonl` minus be2815f061) → fold → ~312.
+>
+> RESUME PROCEDURE (all deterministic logic is committed in `source/`):
+> 1. For each pending iid: `fold_segmentation.chunk_ranges(frozen)` → write `<iid>_<cidx>.txt` chunk files
+>    + `<iid>_chk.txt` checklist (from `act_index`). Giants target=250000; the 16 flagged target=80000
+>    (dense → smaller chunks, to stay under the 64k OUTPUT-token cap that failed them one-shot).
+> 2. Workflow: one `general-purpose` subagent per chunk with the chunk-template (text is "a PORTION";
+>    `segment_prompt`-style schema), returns `{iid, cidx, segments}`. Pass chunks compactly as `{iid,cidx}`;
+>    derive paths in-script. (≤600k issues one-shot via the file-checklist path, as the 253 were done.)
+> 3. `fold_segmentation.stitch_chunks(iid, chunk_results, frozen)` per issue → rows; verify tiling
+>    (gap-free + verbatim), `other`%, base quality.
+> 4. Append clean issues to `data/segments.jsonl` + `segments_meta.json`; re-run both gates (`--diff` now
+>    gates flat-vs-flat normally); commit (pre-commit hook active).
+
 ## 2026-11-20 — Friday segmentation (giants): git-LFS gate cleared; +315 chunks banked, 0 folded (645 holds)
 
 Friday quota burn + the long-flagged git-LFS blocker finally resolved. No corpus growth this week

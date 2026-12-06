@@ -1,5 +1,8 @@
 # Segmentation handoff — giant Lovtidend volumes (for Eivind's Claude Code agent)
 
+> **STATUS 2026-12-06: CLOSED.** Henrik reassigned the ranks-30+ range (Eivind idle since 2026-11-09) and the whole
+> worklist is now segmented (corpus 1033). Nothing left for Eivind to run; kept for the record.
+
 **Goal.** Help segment the remaining Tier-2 **giant** Lovtidend issues (bound annual volumes,
 >600k chars). They hold ~8,889 `skal lyde` amendment markers — ~47% of all remaining amendment
 coverage — and are the single biggest lever left on the corpus. This is embarrassingly parallel

@@ -1,5 +1,8 @@
 # Friday segmentation worklist — target the coverage gap first
 
+> **STATUS 2026-12-06: COMPLETE.** Every issue in `friday_issue_priority.json` (all 774) is now in `data/segments.jsonl`
+> (corpus 1033). Kept for the record; see `docs/done.md` 2026-12-06.
+
 **Why (see `docs/done.md` 2026-10-05):** the dominant reconstruction gap (~45%) is amendment
 **COVERAGE** — amendment-added §§ + missing ops living in the un-segmented issues. The segmenter
 (~0% miss on what it processes) and OCR (~0%) are NOT the problem. So Friday's priority is segmenting
