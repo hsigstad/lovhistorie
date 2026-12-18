@@ -63,7 +63,10 @@ tail is genuinely the largest lever (provisions may still mix it with spelling d
   deferred-untriggered acts flagged `pending`), current-text scores run `as_of` the answer key's snapshot
   (`gate.current_as_of`), and cross-law mis-filed stream ops dropped (`verify_stream_targets`). Class (2) partly
   explained by the mis-filing (oreigningslova §11 got rettsgebyr text). Next: re-run the applicator A/B on the new
-  dating and decide whether dev can take applicator rows; pre-2001 acts' own "trer i kraft" clauses still unparsed.
+  dating — DONE 2026-12-18 (done.md): corpus net +88 (was +62); dev WITH rows ties 579=579 (was −4), strict +4.
+  **HS decision pending: let dev laws carry applicator rows?** (lift `apply_fold` DEV_LAWS guard; gate unchanged at 579,
+  strict 500.) Then the next lever is the mis-location tail (insert-vs-replace confusion, over-wide spans).
+  Pre-2001 acts' own "trer i kraft" clauses still unparsed.
 - Point-in-time ground truth (HS future snapshots): needed to CREDIT pre-2001 amendment reconstruction,
   which current-text convergence (the only metric today) structurally cannot see.
 

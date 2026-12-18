@@ -1,5 +1,19 @@
 # Done
 
+## 2026-12-18 — Applicator re-measured after the in-force dating fix: dev loss gone, corpus net up
+
+- **Corpus A/B** (`scratchpad/applicator_ab.py`, now scored `as_of` the answer-key snapshot; 151 laws with rows, 9,285
+  provisions): vs today 849 better / 412 worse, net **+88** over τ (+150/−62), mean **+0.71pp** (was +62 / 476 worse /
+  +0.59pp on 12-06). vs 2005 CD gold still ~neutral (net +3, +0.11pp).
+- **Dev set WITH applicator rows** (cached gpt-4.1 results in `scratchpad/apply_dev/` re-folded into a TEMP copy via
+  `scratchpad/applicator_fold_dev.py`, +225 rows; no LLM spend): gate **579 = 579** (was 573 vs 577 before the dating
+  fix), strict τ 496 -> **500**, 59 provisions change (35 better / 24 worse, mean +0.028). Over-τ: +7 / −7.
+  (`scratchpad/applicator_dev_diff.py` lists them.) The 2026-02-06 not-yet-in-force losses are gone.
+- **Remaining dev losses = residual mis-location (class 3), not dating:** rettsgebyr §5b and aksjeloven §3-6 lose a
+  sentence/ledd to an over-wide span; aksjeloven §6-14 REPLACES (1) first sentence instead of inserting after it;
+  rettsgebyr §11 gets a later wording (namsfogd/politistasjonssjef) the key doesn't have; vphl §5-5a, §19-3 small drift.
+- Dev rows NOT committed — whether dev may carry applicator rows is HS's call (todo).
+
 ## 2026-12-07 — In-force dating + answer-key snapshot + mis-filed stream ops (committed 2026-12-18)
 
 - **Ops dated by IN-FORCE date, not passage date** (`pipeline._in_force`, from `data/inforce.jsonl.gz` built by

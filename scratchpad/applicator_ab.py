@@ -24,7 +24,7 @@ for i, dk in enumerate(laws):
     rec = {"tau": gate.TAU_OCR if pipeline.is_ocr_base(law) else gate.TAU, "today": {}, "y2005": {}}
     cur = gate.current_provisions(dk) or {}
     try:
-        recon = pipeline.reconstruct(law)[0]
+        recon = gate.reconstruct_current(law)[0]
         for p, t in cur.items():
             if t and not metrics.is_convention_annex(p):
                 rec["today"][p] = round(metrics.similarity(recon.get(p, ""), t), 4)
