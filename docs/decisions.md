@@ -2,6 +2,15 @@
 
 Committed design choices.
 
+## 2026-12-18 — Dev laws carry ledd-applicator rows; the gate measures the full pipeline (HS)
+
+Dev laws had been kept applicator-free since 2026-10-14 because the applicator cost provisions there (602->599, then
+577->573). After the in-force dating fix it ties on the dev set (579 = 579, strict τ 496 -> 500; 35 better / 24 worse
+of 59 changed) and is net +88 over τ on the corpus. HS chose to lift the exclusion: `apply_fold.extract` no longer
+skips `gate.DEV_LAWS`, and 220 dev rows (cached gpt-4.1 results, `scratchpad/apply_dev/`; 5 orphans dropped) are in
+`data/applications.jsonl`. Trade-off accepted: the dev set is no longer applicator-free, so the gate now scores the
+applicator too — a regression in it shows up there directly. Gate unchanged at 579.
+
 ## 2026-12-06 — Dev-law cutover: the dev set runs the corpus pipeline; gate re-baselined 602 -> 577 (HS)
 
 **Decision:** the 9 dev laws no longer read the five dev-only LEGACY streams (`llm_amendments`,

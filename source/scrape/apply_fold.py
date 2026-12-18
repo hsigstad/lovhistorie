@@ -42,14 +42,9 @@ def extract(law: str, outdir: Path = DEFAULT_OUTDIR, apply_committed: bool = Tru
     runtime; re-extracting on the running state relocates it. Iterate extract->apply->fold until no new
     rows. apply_committed=False reproduces the original one-shot snapshot behaviour."""
     dk = law.split("/")[-1]
-    # Dev laws are not applicator-populated. Originally (2026-10-14) because it competed with the legacy
-    # applied-ops stream (602->599). Measured again after the dev-law cutover (2026-12-06): with the legacy streams gone, populating the
-    # dev laws still LOWERED the gate (577 -> 570: oreigningslova 18->14, 2007-06-29-75 214->209), so dev
-    # laws stay applicator-free until the applicator is shown net-positive on them.
-    from source.eval import gate
-    if dk in {d for _, d in gate.DEV_LAWS}:
-        print(f"SKIP {dk}: dev law (applicator measured net-negative on the dev set — see the comment above)")
-        return []
+    # Dev laws WERE kept applicator-free 2026-10-14 -> 2026-12-18 (net-negative there: 602->599, then 577->573).
+    # After the in-force dating fix it ties (579=579, strict 496->500); HS lifted the exclusion 2026-12-18
+    # (decisions.md). The gate now measures the pipeline WITH the applicator on every law.
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     base = pipeline.enactment_base("lov/" + dk)
