@@ -64,8 +64,9 @@ tail is genuinely the largest lever (provisions may still mix it with spelling d
   (`gate.current_as_of`), and cross-law mis-filed stream ops dropped (`verify_stream_targets`). Class (2) partly
   explained by the mis-filing (oreigningslova §11 got rettsgebyr text). Next: re-run the applicator A/B on the new
   dating — DONE 2026-12-18 (done.md): corpus net +88 (was +62); dev WITH rows ties 579=579 (was −4), strict +4.
-  Dev laws now carry applicator rows (HS 2026-12-18, decisions.md). New-unit insert fix -> gate **584** (done.md).
-  Remaining mis-location: wrong-ledd anchors, spans one unit too wide, stale anchors (dev fixpoint re-extract). Next lever is the mis-location tail (insert-vs-replace confusion, over-wide spans).
+  Dev laws now carry applicator rows (HS 2026-12-18, decisions.md). New-unit insert fix -> 584, span tightening -> gate **587** (done.md).
+  Remaining mis-location: wrong-ledd anchors (rettsgebyr §5b), heading-merged pieces (sjøloven §91), stale anchors
+  after an earlier op (rettsgebyr §11) -> dev fixpoint re-extract (gpt-4.1, cents — needs HS OK). Next lever is the mis-location tail (insert-vs-replace confusion, over-wide spans).
   Pre-2001 acts' own "trer i kraft" clauses still unparsed.
 - Point-in-time ground truth (HS future snapshots): needed to CREDIT pre-2001 amendment reconstruction,
   which current-text convergence (the only metric today) structurally cannot see.

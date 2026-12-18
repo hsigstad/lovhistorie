@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import difflib
 import re
 from pathlib import Path
 
@@ -168,7 +169,48 @@ def _splice(provision: str, new_text: str, row: dict) -> str | None:
     a, b = s[0], e[1]
     if ok == "delete":
         return provision[:a] + provision[b:]
+    a, b = _tighten(provision, a, b, new_text or "")
     return provision[:a] + (new_text or "") + provision[b:]      # replace
+
+
+# A replace span is sometimes one unit too wide — it starts at the ledd head or the previous punktum
+# ("tredje ledd annet punktum skal lyde" spanning punktum 1-2 of vphl §5-5a; "nr. 4" spanning the ledd intro of
+# §19-3), deleting text still in force. Source-only: cut the span at sentence/item boundaries and keep the
+# contiguous sub-span the payload rewrites, only when it matches the payload clearly better than the whole span
+# does AND every dropped piece is unlike the payload (a genuine whole-span rewrite resembles the whole span).
+_UNIT_END = re.compile(r"(?<=[.;:])\s+")
+_TIGHT_MIN, _TIGHT_GAIN, _DROP_MAX, _MAX_PIECES = 0.6, 0.2, 0.35, 12
+
+
+def _sim(x: str, y: str) -> float:
+    return difflib.SequenceMatcher(None, x.split(), y.split(), autojunk=False).ratio()
+
+
+def _tighten(provision: str, a: int, b: int, payload: str) -> tuple[int, int]:
+    if not payload.strip():
+        return a, b
+    cuts = [a] + [m.end() for m in _UNIT_END.finditer(provision, a, b)] + [b]
+    cuts = sorted(set(c for c in cuts if a <= c <= b))
+    n = len(cuts) - 1
+    if n < 2 or n > _MAX_PIECES:
+        return a, b
+    whole = _sim(provision[a:b], payload)
+    best = (whole, a, b)
+    for i in range(n):
+        for j in range(i + 1, n + 1):
+            if (i, j) == (0, n):
+                continue
+            sc = _sim(provision[cuts[i]:cuts[j]], payload)
+            if sc > best[0]:
+                best = (sc, cuts[i], cuts[j])
+    sc, x, y = best
+    if (x, y) == (a, b) or sc < _TIGHT_MIN or sc - whole < _TIGHT_GAIN:
+        return a, b
+    dropped = [provision[cuts[k]:cuts[k + 1]] for k in range(n) if cuts[k + 1] <= x or cuts[k] >= y]
+    if any(_sim(d, payload) > _DROP_MAX for d in dropped):
+        return a, b
+    # keep the separator that followed the kept span (the dropped tail starts after it)
+    return x, (y if y == b else y - len(provision[:y]) + len(provision[:y].rstrip()))
 
 
 def make_fallback(target_law: str):

@@ -1,5 +1,17 @@
 # Done
 
+## 2026-12-18 — Applicator: tighten over-wide replace spans (dev 584 -> 587)
+
+- `ledd_apply._tighten`: a `replace` span is cut at sentence/item boundaries ([.;:] + space) and narrowed to the
+  contiguous sub-span the payload rewrites, only if that sub-span matches the payload ≥0.6 (word-level difflib),
+  beats the whole span by ≥0.2, and every dropped piece is ≤0.35 similar to the payload. Source-only (no eval import).
+- **Dev gate 584 -> 587** (strict 504 -> 506): oreigningslova +1, rettsgebyr +1, vphl +1. **Corpus** vs previous:
+  123 better / 41 worse, net **+26** over τ; 2005 gold net +1. applications_qa fired unchanged (3,463), orphans 22.
+- Losses inspected (`scratchpad/applicator_tighten_probe.py <dk> <§>`): helsetilsynsloven-type cases are tightening
+  RESCUING a splice the plausibility guard used to refuse, whose amendment the 2025-10 key doesn't hold yet (a dating
+  residual, not a tightening error); sjøloven §91 is a real loss — the heading shares a piece with the first punktum
+  and a later op then lands garbled. Candidate follow-up: treat the heading as its own piece.
+
 ## 2026-12-18 — Applicator: new-unit instructions inserted, not replaced (dev 579 -> 584)
 
 - ~390 applicator rows record "… nytt annet punktum skal lyde:" (adds ONE new unit) as a `replace` of the
