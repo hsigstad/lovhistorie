@@ -1,5 +1,18 @@
 # Done
 
+## 2026-12-18 — Applicator: new-unit instructions inserted, not replaced (dev 579 -> 584)
+
+- ~390 applicator rows record "… nytt annet punktum skal lyde:" (adds ONE new unit) as a `replace` of the
+  neighbouring sentence — aksjeloven §6-14 lost its first punktum, §3-6 its third ledd. `ledd_apply.splice` now takes
+  the op's instruction and, when it only adds a new unit (`_new_unit`: no "og"/list in the address, one "lyde"),
+  inserts after the anchored text (before it for "nytt første"; " " for punktum, newline otherwise). Source-only.
+- **Dev gate 579 -> 584** (strict 500 -> 504); aksjeloven 187 -> 190. **Corpus** vs previous applicator: 92 better / 57
+  worse, net **+20** over τ; 2005 gold +4. Applicator vs off now net +108 (today), +7 (2005).
+  (`scratchpad/applicator_nytt_scan.py`, `applicator_ab_compare.py`, `applicator_loss_rows.py`.)
+- Remaining dev loss classes: wrong ledd picked (rettsgebyr §5b fjerde ledd -> anchored the third); span one unit too
+  wide (vphl §5-5a, §19-3: span starts at the ledd head); stale anchors after an earlier op rewrote the sentence
+  (rettsgebyr §11, 2017 op no longer resolves) -> needs a dev fixpoint re-extract (gpt-4.1, cents).
+
 ## 2026-12-18 — Applicator re-measured after the in-force dating fix: dev loss gone, corpus net up
 
 - **Corpus A/B** (`scratchpad/applicator_ab.py`, now scored `as_of` the answer-key snapshot; 151 laws with rows, 9,285

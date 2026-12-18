@@ -106,14 +106,52 @@ def _plausible(provision: str, new_text: str | None, out: str, op_kind: str) -> 
     return len(out) <= 2 * n + 400
 
 
-def splice(provision: str, new_text: str, row: dict) -> str | None:
+# An instruction that ADDS one new unit ("§ 6-14 første ledd nytt annet punktum skal lyde:") cannot replace
+# anything, yet ~390 applicator rows record it as a `replace` of the neighbouring sentence (dev 2026-12-18:
+# aksjeloven §6-14 lost its first punktum, §3-6 its third ledd). Read from the instruction alone (source-only):
+# the new unit goes right after the anchored text, or before it for "nytt første". Instructions that also amend
+# an existing unit ("nr. 8 og ny nr. 9 skal lyde") are left as the row says.
+_NEW_UNIT = re.compile(
+    r"\bnye?t?t?\s+(?:(første|fyrste|1\.)\s+|[a-zæøå]+\s+)?(punktum|ledd|nr\.?|bokstav)\b", re.I)
+
+
+def _new_unit(instruction: str | None):
+    """(position 'before'|'after', separator) if the instruction only adds one new unit, else None."""
+    ins = instruction or ""
+    m = _NEW_UNIT.search(ins)
+    if not m or len(re.findall(r"\blyde\b", ins, re.I)) != 1:
+        return None
+    if re.search(r"\bog\b|,", ins[:m.start()].split("§")[-1]) or re.search(r"\bog\b", ins[m.end():]):
+        return None
+    sep = " " if m.group(2).lower() == "punktum" else "\n"
+    return ("before" if m.group(1) else "after"), sep
+
+
+def splice(provision: str, new_text: str, row: dict, instruction: str | None = None) -> str | None:
     """Apply one pointer row to the current provision. Re-resolves anchors (so a changed base
     fails safely) and returns the spliced text, or None (-> replay flags -> last-known text).
-    Implausible splices (see _plausible) are refused the same way."""
-    out = _splice(provision, new_text, row)
-    if out is None or not _plausible(provision, new_text, out, row.get("op_kind")):
+    Implausible splices (see _plausible) are refused the same way. With the op's `instruction`, a
+    `replace` row for a new-unit instruction is applied as an insertion (see _new_unit)."""
+    kind = row.get("op_kind")
+    nu = _new_unit(instruction) if kind == "replace" else None
+    if nu:
+        out = _insert(provision, new_text, row, *nu)
+        kind = "insert_after"
+    else:
+        out = _splice(provision, new_text, row)
+    if out is None or not _plausible(provision, new_text, out, kind):
         return None
     return out
+
+
+def _insert(provision: str, new_text: str, row: dict, where: str, sep: str) -> str | None:
+    s = _anchor_span(provision, row.get("span_start_anchor"))
+    if not s:
+        return None
+    if where == "before":
+        return provision[:s[0]] + (new_text or "").strip() + sep + provision[s[0]:]
+    e = _anchor_span(provision, row.get("span_end_anchor"), s[0]) or s
+    return provision[:e[1]] + sep + (new_text or "").strip() + provision[e[1]:]
 
 
 def _splice(provision: str, new_text: str, row: dict) -> str | None:
@@ -144,6 +182,6 @@ def make_fallback(target_law: str):
         row = apps.get((tl, op_key(tl, instruction, new_text)))
         if not row:
             return None
-        return splice(provision, new_text, row)
+        return splice(provision, new_text, row, instruction)
 
     return fallback
