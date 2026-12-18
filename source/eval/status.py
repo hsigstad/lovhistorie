@@ -90,7 +90,7 @@ def _distribution() -> dict:
         cur = gate.current_provisions(dk)
         if cur is None:
             continue
-        recon = pipeline.reconstruct(law)[0]
+        recon = gate.reconstruct_current(law)[0]
         for p, txt in cur.items():
             if _is_convention_annex(p) or metrics.is_repealed_stub(txt):
                 continue

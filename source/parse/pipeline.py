@@ -217,6 +217,53 @@ def _overwrite_ok(base: dict, payload: str) -> bool:
             and bool(payload) and len(payload) > 80)
 
 
+# TRUE entry-into-force dates (source.parse.inforce, built OFFLINE from the public LTI dumps — the act's
+# own <dateInForce> or, for "Kongen bestemmer" acts, the triggering ikraftsetting resolution). Every op is
+# dated by its act's IN-FORCE date, not its passage date: before 2026-12-07 the national stream fell back
+# to the passage date for every deferred act, so an act passed in June and put in force the next January
+# was applied six months early (and a never-triggered act forever). Absent cache -> act dates, as before.
+_INFORCE = _REPO / "data" / "inforce.jsonl.gz"
+
+
+@functools.lru_cache(maxsize=1)
+def _inforce_index() -> dict:
+    """{act datokode: (resolved in-force date | None, status)} from the derived in-force cache."""
+    if not _INFORCE.exists():
+        return {}
+    with gzip.open(_INFORCE, "rt", encoding="utf-8") as fh:
+        return {d["datokode"]: (d["resolved"], d["status"]) for d in map(json.loads, fh)}
+
+
+def _in_force(act: str | None, fallback: str | None) -> tuple[str | None, bool]:
+    """(date the op takes effect, pending?) for an amending act. pending = the act is deferred
+    ("Kongen bestemmer") and NO triggering resolution exists in the LTI dumps — it is not (yet) law,
+    so replay flags it instead of applying it. Acts outside the index (pre-2001, forskrifter) keep
+    their own date."""
+    hit = _inforce_index().get((act or "").split("/")[-1])
+    if not hit:
+        return fallback, False
+    resolved, status = hit
+    if status == "deferred_untriggered":
+        return fallback, True
+    return resolved or fallback, False
+
+
+# Stream ops whose payload the amending act's own text places under ANOTHER law's scope line (offline:
+# source.scrape.verify_stream_targets). The upstream parser sometimes carries the previous scope over a
+# scope line it can't read ("… endringene i lov 5. mai 1961 om grannegjerde:"), filing e.g. rettsgebyrloven
+# §11 text under oreigningslova §11. Dropped at load — a mis-targeted op can only corrupt the law it lands in.
+_MISTARGETED = _REPO / "data" / "stream_target_mismatch.jsonl.gz"
+
+
+@functools.lru_cache(maxsize=1)
+def _mistargeted() -> frozenset:
+    if not _MISTARGETED.exists():
+        return frozenset()
+    with gzip.open(_MISTARGETED, "rt", encoding="utf-8") as fh:
+        return frozenset((d["act_refid"], d["target_law"], d["instruction"], d["new_text_head"])
+                         for d in map(json.loads, fh))
+
+
 def load_ops(target_law: str):
     """Ordered ops for a law WITH change_type + clean para. change_type ∈ {change, add, repeal,
     renumber, move, unknown}; renumber/move/unknown are left for replay to flag, not fabricate.
@@ -228,13 +275,19 @@ def load_ops(target_law: str):
     wins (new §s primary misses, e.g. avtaleloven §9a) without overwriting. dedup by
     (act, para, date, instruction). Rows come pre-grouped by law (see _grouped) for speed."""
     ops, seen, primary_paras = [], set(), set()
+    bad = _mistargeted()
     for rank, is_recovery, d in _grouped(_stream_sig()).get(target_law, []):
+        if bad and (d.get("act_refid"), target_law, d.get("instruction"), (d.get("new_text") or "")[:80]) in bad:
+            continue
+        date, pending = _in_force(d.get("act_refid"), d.get("date_in_force_resolved") or d.get("date_in_force"))
         base = {
             "change_type": d.get("change_type"),
             "instruction": d.get("instruction"),
-            "date": d.get("date_in_force_resolved") or d.get("date_in_force"),
+            "date": date,
             "act": d.get("act_refid"),
         }
+        if pending:
+            base["pending"] = True
         new = d.get("new_text")
         if new and _CHAP_HEAD.match(new.lstrip()):        # whole-chapter add → per-§ pieces
             pieces = _split_chapter(new)
@@ -260,7 +313,7 @@ def load_ops(target_law: str):
     # and add only segments acts the streams don't cover. (Empty-stream laws behave as before.)
     seg_ops = _amend_ops_from_segments(target_law.split("/")[-1])
     if seg_ops:
-        have = {o.get("act") for o in ops}
+        have = {(o.get("act") or "").split("/")[-1] for o in ops}     # stream acts are 'lov/<dk>'
         ops = ops + [o for o in seg_ops if o.get("act") not in have]
     ops.sort(key=lambda o: (o["date"] or "", o["act"] or ""))
     return ops
@@ -305,10 +358,46 @@ def _para_from_op_ocr(text: str, valid_paras: set) -> str | None:
     return para if para in valid_paras else None
 
 
+_LOVTIDEND_INDEX = _REPO / "data" / "lovtidend_index.json"
+_ISO_DK = re.compile(r"(\d{4})-(\d{2})-(\d{2})(?:-(\d+))?")
+_RAW_DK = re.compile(r"(\d{1,2})\.?\s*([a-zæøå]{3,})\.?\s*(\d{4})?(?:\D{0,12}?nr\.?\s*(\d+))?", re.I)
+_MON = {m[:3]: f"{i:02d}" for i, m in enumerate(["januar", "februar", "mars", "april", "mai", "juni", "juli",
+                                                 "august", "september", "oktober", "november", "desember"], 1)}
+
+
+@functools.lru_cache(maxsize=1)
+def _issue_year() -> dict:
+    """{issue_id: 'YYYY'} from the NB Lovtidend index (the year of the volume an issue belongs to)."""
+    if not _LOVTIDEND_INDEX.exists():
+        return {}
+    return {d["id"]: str(d.get("issued") or "")[:4] for d in json.load(open(_LOVTIDEND_INDEX, encoding="utf-8"))}
+
+
+def _act_datokode(raw: str | None, issue_id: str) -> str:
+    """Normalise a corpus row's amending-act `datokode` to 'YYYY-MM-DD[-N]' ('' if unparseable).
+    The fold left ~25% raw: 'LOV-1983-01-07-1', date-only '1993-02-05', or the gazette's own heading
+    '16. des. Lov nr. 72' (year from the issue's volume). Before 2026-12-07 these became op dates like
+    'LOV-1983-01' (sorted AFTER every real date, so applied last) or None (sorted first, applied before
+    everything and at every as_of) — the replay ORDER of any § those acts touched was wrong."""
+    raw = (raw or "").strip()
+    m = _ISO_DK.search(raw)
+    if m:
+        y, mo, d, nr = m.groups()
+        return f"{y}-{mo}-{d}" + (f"-{int(nr)}" if nr else "")
+    m = _RAW_DK.search(raw)
+    if m and m.group(2)[:3].lower() in _MON:
+        y = m.group(3) or _issue_year().get(issue_id, "")
+        if len(y) == 4:
+            return f"{y}-{_MON[m.group(2)[:3].lower()]}-{int(m.group(1)):02d}" + (
+                f"-{int(m.group(4))}" if m.group(4) else "")
+    return ""
+
+
 def _amend_ops_from_segments(datokode: str) -> list:
     """Deterministic ops for `datokode` assembled from the corpus `amend_op` rows: parse the § from
     the instruction, map op_kind->change_type, slice the payload (text after 'skal lyde:'). In-force
-    date = the amending act's own date (datokode); a delt-ikraftsetting refinement is future work."""
+    date = the act's resolved in-force date (`_in_force`) where the LTI index knows it (2001+), else the
+    act's own date; pre-2001 gazette acts' own "trer i kraft" clauses are not parsed yet (todo.md)."""
     ops = []
     valid_paras = set(_base_from_segments(datokode))      # for the OCR-address safety cross-check
     for r in _amend_ops_by_target().get(datokode, []):
@@ -323,11 +412,12 @@ def _amend_ops_from_segments(datokode: str) -> list:
         if kind in ("set_text", "insert"):
             parts = _SKAL_LYDE.split(text, maxsplit=1)
             payload = parts[1].strip() if len(parts) > 1 else ""
-        amend_dk = r.get("datokode") or ""
-        date = "-".join(amend_dk.split("-")[:3]) if amend_dk.count("-") >= 3 else None
+        amend_dk = _act_datokode(r.get("datokode"), r["issue_id"])
+        date, pending = _in_force(amend_dk, amend_dk[:10] if amend_dk else None)
         ops.append({"change_type": _OPKIND_CT.get(kind, "unknown"),
                     "instruction": text.split("\n", 1)[0][:120], "date": date,
-                    "act": amend_dk, "para": para, "new_text": payload or None,
+                    **({"pending": True} if pending else {}),
+                    "act": amend_dk or None, "para": para, "new_text": payload or None,
                     # word_replace carries the verbatim term pair ("ordet «X» erstattes med «Y»" /
                     # "«X» strykes" -> to=""); replay applies it as a str.replace on the addressed §.
                     "from": r.get("from"), "to": r.get("to")})

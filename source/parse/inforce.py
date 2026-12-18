@@ -50,11 +50,16 @@ _ISO = re.compile(r"(\d{4}-\d{2}-\d{2})")
 _DATE_IN_FORCE = re.compile(
     r'<dd class="dateInForce">\s*([^<]*?)\s*</dd>', re.I)
 _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.S | re.I)
-# an in-force resolution's title: "(Delt/Gradvis) Ikraftsetting/Ikraftsetjing/Iverksetting
-# av lov[a] <cite> ...". The <cite> is left for gazette.datokode to parse off the tail.
-_INFORCE_TITLE = re.compile(
-    r"(?:delt|gradvis|endelig|endeleg)?\s*"
-    r"(?:ikraftset\w+|iverkset\w+)\s+av\s+lova?\s+(.*)", re.I)
+# An in-force resolution's title: "(Delt/Gradvis) Ikraftsetting/Ikraftsetjing/Ikrafttredelse/Iverksetting
+# av lov[a] <cite> ...". Every TRIGGERED act a resolution title names. The 2026-08 matcher (first cite only,
+# 'ikraftsetting' wording only) missed ~40% of resolutions: "Ikrafttredelse av lov …" (the
+# usual 2001-2007 wording), "Ikrafttredelse av og overgangsregler til lov …", and titles bringing
+# SEVERAL acts into force ("… lov X … og delvis ikrafttredelse av lov Y"). A cite counts only when it
+# directly follows the commencement verb (≤60 chars, no other 'lov' between), so the AMENDED law in
+# "… av lov 10. januar 2003 nr. 1 om endringer i lov 17. juli 1992 nr. 99" is not taken as triggered.
+_TRIGGER_CITE = re.compile(
+    r"(?:ikraft\w*|iverks\w*)\b(?:(?!\blova?\b).){0,60}?\blova?\s+(?:av\s+)?"
+    r"(\d{1,2}\.\s*[a-zæøå]+\s+\d{4}\s+nr\.?\s*\d+)", re.I)
 
 
 def _dd_in_force(raw: str) -> str | None:
@@ -83,13 +88,14 @@ def build() -> dict:
         tm = _TITLE.search(raw)
         if not tm:
             continue
-        im = _INFORCE_TITLE.search(re.sub(r"<[^>]+>", " ", tm.group(1)))
-        if not im:
-            continue
-        target = gazette.datokode("lov " + im.group(1))
+        title = re.sub(r"<[^>]+>", " ", tm.group(1))
         date = _dd_in_force(raw)
-        if target and date:
-            triggers.setdefault(target, []).append(date)
+        if not date:
+            continue
+        for cite in _TRIGGER_CITE.findall(title):
+            target = gazette.datokode("lov " + cite)
+            if target:
+                triggers.setdefault(target, []).append(date)
 
     # (1) each amending act's own in-force field, then resolve
     rows = []

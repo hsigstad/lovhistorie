@@ -103,7 +103,7 @@ def classify_law(law: str, dk: str, ops_loader=None):
     tau = gate.TAU_OCR if pipeline.is_ocr_base(law) else gate.TAU
 
     base = pipeline.enactment_base(law)
-    recon, flags = pipeline.reconstruct(law)
+    recon, flags = gate.reconstruct_current(law)
     ops = (ops_loader or amendments.load_for)(law)
 
     ops_by_para: dict[str, list] = defaultdict(list)

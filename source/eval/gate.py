@@ -23,6 +23,7 @@ GUARDS:
 from __future__ import annotations
 
 import ast
+import functools
 import os
 import re
 import sys
@@ -114,6 +115,33 @@ def current_provisions(datokode: str):
         return None
     from source.scrape.build_enactment import parse_lovdata_xml
     return parse_lovdata_xml(f.read_text(encoding="utf-8", errors="ignore"))
+
+
+@functools.lru_cache(maxsize=1)
+def current_as_of() -> str | None:
+    """The date the current-text answer key is consolidated TO: the latest `lastChangeInForce` (in-force
+    date of the newest amendment worked in) over every law in the dump. "Today" in every current-text
+    score means reconstruct(law, current_as_of()), NOT reconstruct(law) — the dump is a snapshot
+    (the local copy is consolidated to 2025-10-15: it holds no act passed after 2025-06-20 and none of the
+    many changes in force 2026-01-01), while the amendment streams run to Dec 2026, so as_of=None applied a
+    year of amendments the key cannot contain (2026-12-07). Harness-side metadata of the answer key;
+    nothing here reaches the recon path. None if the dump is absent (G2) -> latest."""
+    d = _current_dir()
+    if not d.exists():
+        return None
+    best = None
+    rx = re.compile(r'class="lastChangeInForce">\s*(\d{4}-\d{2}-\d{2})')
+    for f in d.glob("nl-*.xml"):
+        with open(f, encoding="utf-8", errors="ignore") as fh:
+            m = rx.search(fh.read(16000))
+        if m and (best is None or m.group(1) > best):
+            best = m.group(1)
+    return best
+
+
+def reconstruct_current(law: str):
+    """pipeline.reconstruct as of the answer key's snapshot date — the ONLY fair 'today' comparison."""
+    return pipeline.reconstruct(law, current_as_of())
 
 
 # --- G1: the reconstruction path must not be able to see the answer key ----------
@@ -217,7 +245,7 @@ def convergence():
         if cur is None:
             per_law.append((dk, None, None, 0, None))
             continue
-        recon, _ = pipeline.reconstruct(law)
+        recon, _ = reconstruct_current(law)
         tau = TAU_OCR if pipeline.is_ocr_base(law) else TAU
         # Held out of the statutory denominator (reported separately, never a silent miss):
         #   convention annexes — treaty text incorporated by reference (metrics.is_convention_annex);

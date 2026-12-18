@@ -73,6 +73,9 @@ def replay(base: dict, ops: list, as_of: str | None = None, ledd_fallback=None):
     for op in ops:
         if as_of and op.get("date") and op["date"] > as_of:
             continue
+        if op.get("pending"):           # deferred act with no in-force trigger: not law (yet) — flag, don't apply
+            _flag(flags, op, "pending: deferred act, no in-force resolution found")
+            continue
         if "change_type" in op:
             _apply_change_type(doc, op, flags, ledd_fallback)
         else:

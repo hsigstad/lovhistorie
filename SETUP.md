@@ -37,7 +37,7 @@ need all of it:
 | **`lovtidend_text.tar.gz`** (88M) | `data/lovtidend_text/` | **reconstruction** — the frozen NB OCR that `segments.jsonl` points into. Enough on its own for *enactment-era* + *pre-2001 point-in-time* text (the gazette is the only source there). |
 | **`amendment_streams.tar.gz`** | `data/` (loose) | **reconstructing *in-force / current* law** — carries the harvested post-2001 LTI op stream that `load_ops` applies on top of the base (segments carries ~none of a law's post-2001 amendments). Without it, in-force laws converge ~0.26; with it ~0.33 (89-law sample). Also feeds the dev-set gate. |
 | `current.tar.gz` (8.6M) | `data/current/` | the convergence metric (NLOD current-text denominator) + `--list` sanity |
-| `lti.tar.gz` (94M) | `data/lti/` | building NEW post-2001 bases |
+| `lti.tar.gz` (94M) | `data/lti/` | building NEW post-2001 bases; rebuilding the in-force index. The archive stops at 2024 — add later years straight from Lovdata's public API (`curl -O https://api.lovdata.no/v1/publicData/get/lovtidend-avd1-2026.tar.bz2`, and `…-2001-2025.tar.bz2` for 2025; `tar xjf` into `data/`), then `python -m source.parse.inforce --stats` |
 | `llm_cache.tar.gz` | `data/llm_cache/` | reusing already-paid LLM segmentation when building new bases |
 | `ground_truth_ENCUMBERED.tar.gz` (1.1M) | `data/ground_truth/` | the point-in-time eval ONLY (Lovdata Pro — licensed, internal, do **not** redistribute) |
 

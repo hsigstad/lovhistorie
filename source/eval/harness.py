@@ -75,7 +75,8 @@ def evaluate_law(datokode, reconstruct, current_provs, gt_versions=(),
     sc = LawScore(datokode=datokode, n_provisions=len(order),
                   n_annex=len(current_provs) - len(order), tau=eff_tau)
     # 1. convergence: reconstruct "current" and compare to authoritative current
-    recon_cur = reconstruct(datokode, None)
+    from source.eval.gate import current_as_of      # the answer key is a snapshot, not "latest"
+    recon_cur = reconstruct(datokode, current_as_of())
     sc.convergence_rate, sc.convergence_mean, _, sc.convergence_flags = _score_pair(
         recon_cur, current_provs, order, eff_tau)
     # 2. point-in-time vs the held-out ground truth

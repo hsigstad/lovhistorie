@@ -59,6 +59,11 @@ tail is genuinely the largest lever (provisions may still mix it with spelling d
   applied "today" (pipeline dating gap, `_amend_ops_from_segments` "delt-ikraftsetting refinement is future work");
   (2) garbled 2004/05 terminology-reform payloads (oreigningslova §11/§16/§26); (3) residual mis-locations inside the
   guard limits. Fix (1) first — it is a pipeline-wide correctness bug, not an applicator one.
+  **(1) FIXED 2026-12-07 (committed 12-18, done.md):** ops now dated by true in-force date (`pipeline._in_force`,
+  deferred-untriggered acts flagged `pending`), current-text scores run `as_of` the answer key's snapshot
+  (`gate.current_as_of`), and cross-law mis-filed stream ops dropped (`verify_stream_targets`). Class (2) partly
+  explained by the mis-filing (oreigningslova §11 got rettsgebyr text). Next: re-run the applicator A/B on the new
+  dating and decide whether dev can take applicator rows; pre-2001 acts' own "trer i kraft" clauses still unparsed.
 - Point-in-time ground truth (HS future snapshots): needed to CREDIT pre-2001 amendment reconstruction,
   which current-text convergence (the only metric today) structurally cannot see.
 

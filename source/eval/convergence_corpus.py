@@ -48,7 +48,7 @@ def score_law(law: str) -> dict | None:
     if not cur:
         return None
     try:
-        recon = pipeline.reconstruct(law, None)[0]
+        recon = gate.reconstruct_current(law)[0]
     except Exception:
         return None
     tau = gate.TAU_OCR if pipeline.is_ocr_base(law) else gate.TAU

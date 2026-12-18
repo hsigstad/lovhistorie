@@ -1,5 +1,20 @@
 # Done
 
+## 2026-12-07 — In-force dating + answer-key snapshot + mis-filed stream ops (committed 2026-12-18)
+
+- **Ops dated by IN-FORCE date, not passage date** (`pipeline._in_force`, from `data/inforce.jsonl.gz` built by
+  `source.parse.inforce`). The in-force trigger matcher now catches "Ikrafttredelse av lov …" and multi-act titles
+  (old matcher missed ~40% of resolutions). Deferred acts with no trigger are flagged `pending` in replay, not applied.
+- **Corpus amending-act datokodes normalised** (`_act_datokode`): ~25% of segment rows had raw 'LOV-…' / date-only /
+  gazette-heading forms that sorted ops out of order.
+- **"Today" = the answer key's snapshot** (`gate.current_as_of`, latest `lastChangeInForce` in the dump, 2025-10-15);
+  every current-text scorer (gate, harness, status, loss_breakdown, convergence_corpus) reconstructs as of it.
+- **Mis-filed stream ops dropped** (`source/scrape/verify_stream_targets.py` -> `data/stream_target_mismatch.jsonl.gz`,
+  296 rows, derived/gitignored): upstream parser carried a previous scope over unreadable scope lines (2005-06-17-84
+  put rettsgebyrloven §11 text into oreigningslova §11).
+- **Result:** dev gate 577 -> **579**/829 (0.698), guards PASS; corpus loss_breakdown 11,874 -> **12,099**/19,243
+  (61.7% -> 62.9%); applied-wrong 1,174 -> 1,020, applied-ocr-noise 833 -> 757.
+
 ## 2026-12-06 — Applicator audit: coin-flip unguarded -> guarded net-positive on the corpus
 
 - **A/B (per provision, 151 laws with rows, `scratchpad/applicator_ab.py`):** unguarded, vs TODAY 1,691 provisions change —
